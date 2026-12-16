@@ -6,66 +6,76 @@ A free-first music and music-video workspace based on the original static projec
 
 - Vercel hosts the web app and lightweight API proxy. It does **not** run ACE-Step or Wan model weights.
 - This project does not ship a free hosted inference endpoint. No stable, unlimited, high-quality free hosted endpoint can be promised.
-- Music generation is wired to an **ACE-Step-compatible endpoint** using `ACESTEP_API_URL`. You must supply an endpoint you are authorized to use. It can be a community-hosted free Space while its public quota is available, or a separately hosted ACE-Step deployment. The app does not automatically fall back to paid APIs.
+- Music generation uses a **private ACE-Step 1.5 Hugging Face Space** mirrored from the official Gradio Space at a pinned commit. The deployment helper in `hf-space-acestep/` creates it on ZeroGPU; Vercel connects through the Gradio Queue API. The user's HF read token stays server-side. Hugging Face ZeroGPU is quota-limited and availability is not guaranteed.
 - Video generation is wired to a **Wan-compatible endpoint** using `WAN_API_URL`. It remains disabled until configured. No paid video provider is called automatically.
 - The MV Composer is local browser processing: it combines a local audio file, user-provided images, title and optional lyrics. It does not create AI motion footage. It records WebM first and attempts MP4 H.264/AAC conversion through FFmpeg.wasm loaded from jsDelivr. If the browser, memory, CDN or codec prevents conversion, the WebM output remains available.
 - MP3/WAV export from the AI provider is not transcoded by the app. The provider must return an audio URL in a supported format. The app's local MV export is video output.
 
 ## Deploy to Vercel
 
-1. Extract this folder and push its contents to a GitHub repository.
-2. In Vercel, import the repository.
-3. Framework preset: **Other**. Build command: leave empty. Output directory: `.`.
-4. Add Environment Variables only if you have a provider endpoint and have checked its terms and free quota:
+1. Push this branch to GitHub and let Vercel create a **Preview** deployment. Do not merge or deploy to Production during this test.
+2. Create a **separate Supabase project for Preview**. Configure its Auth provider and deploy the same schema/RLS needed by this app. The app needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`; the service-role key is server-only. Do **not** copy Production Supabase keys into Preview.
+3. Create the private ACE-Step Space with the Windows script below.
+4. In Vercel → Project → Settings → Environment Variables, add the values in `.env.example` to **Preview only**, scoped to branch `codex/ace-step-gradio-adapter`. Keep Production environment variables unchanged.
+5. Redeploy the Preview branch after saving the variables, then verify `/api/health`.
 
 | Variable | Purpose |
 |---|---|
-| `ACESTEP_API_URL` | HTTPS endpoint that accepts the music JSON contract below |
-| `ACESTEP_API_KEY` | Optional server-side bearer token |
-| `ACESTEP_STATUS_URL` | Optional HTTPS status endpoint for asynchronous music jobs |
-| `WAN_API_URL` | HTTPS endpoint that accepts the video JSON contract below |
-| `WAN_API_KEY` | Optional server-side bearer token |
-| `WAN_STATUS_URL` | Optional HTTPS status endpoint for asynchronous video jobs |
+| `ACESTEP_API_URL` | Root URL of your private Hugging Face Space, e.g. `https://<owner>-suno-like-studio-acestep.hf.space` |
+| `HF_TOKEN` | Hugging Face **READ** token with access to the private Space; server-side only |
+| `SUPABASE_URL` | Isolated Preview Supabase project URL |
+| `SUPABASE_ANON_KEY` | Isolated Preview Supabase anon/publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Isolated Preview Supabase service-role key; never put in browser code |
+| `SUPABASE_STORAGE_BUCKET` | Private audio bucket; defaults to `suno-audio` |
 
-5. Deploy. Visit `/api/health` to see which providers are configured.
+Do not put provider keys in frontend code, `localStorage`, GitHub, or a committed `.env` file. `.env.example` contains placeholders only.
 
-Do not put provider keys in frontend code, `localStorage`, GitHub, or `.env` committed to the repository. `.env.example` contains placeholders only.
+## Create a private ACE-Step 1.5 Space
 
-## Provider adapter contract
+The repository includes a Windows deployment helper in `hf-space-acestep/`. It **mirrors the official ACE-Music/Ace-Step-v1.5 Space** into a new private Space under your Hugging Face account. It does not reimplement the model or its ZeroGPU callbacks.
 
-The API routes are deliberately provider-neutral. They do not assume that every ACE-Step or Wan deployment exposes the same HTTP interface. Configure a small adapter/wrapper endpoint that translates the incoming JSON into the specific model API you run.
+Prerequisites: Hugging Face account in good standing and eligible for personal ZeroGPU hosting, verified email/account, and Python 3.11+. The Hugging Face Free tier currently includes a small daily ZeroGPU allowance (published quota: 5 GPU minutes/day); a quota does not guarantee a queue slot or successful generation. Do not subscribe, purchase credits, or switch the Space to paid hardware for this test. See [ZeroGPU documentation](https://huggingface.co/docs/hub/spaces-zerogpu) for current eligibility and quota details.
 
-### Music generation
+From the repository root in PowerShell:
 
-`POST /api/music/generate` forwards the prompt payload to `ACESTEP_API_URL`:
-
-```json
-{
-  "prompt": "Vietnamese cinematic pop ballad, warm female vocal",
-  "title": "Rainy Night",
-  "lyrics": "[Verse 1]...",
-  "style": "pop, ballad",
-  "duration": 180,
-  "vocal": "female",
-  "tempo": 3,
-  "instrumental": false
-}
+```powershell
+python -m pip install --upgrade huggingface_hub
+hf auth login
+hf auth whoami
+.\hf-space-acestep\deploy-space.ps1
 ```
 
-The configured provider should respond with either an immediate media URL:
+The script:
+- reads your locally stored Hugging Face login; it never asks you to paste a token into chat or commit one;
+- gets the full current source commit SHA of the official ACE-Step Space and downloads that exact revision;
+- creates `<your-hf-username>/suno-like-studio-acestep` as a **private Gradio Space** with `zero-a10g` hardware;
+- stops if the target Space already exists but is public, or if ZeroGPU cannot be granted; it does not silently select paid GPU hardware;
+- uploads the official app/source and records its pinned source revision in `SPACE_SOURCE_REVISION.txt`.
 
-```json
-{ "audio_url": "https://provider.example/result.mp3" }
-```
+It does not upload model weights. The official app downloads the configured model when it starts. Wait until your private Space shows **Running** before setting `ACESTEP_API_URL` in Vercel Preview.
 
-or an asynchronous job identifier:
+After deployment, create a Hugging Face token with **READ** permission for your private Space. Add it as `HF_TOKEN` in Vercel Preview. Never put it in frontend code, browser storage or Git.
 
-```json
-{ "job_id": "job-123", "status": "queued" }
-```
+## ACE-Step 1.5 Gradio Queue adapter
 
-For async jobs, configure `ACESTEP_STATUS_URL`. The app polls it as `GET <ACESTEP_STATUS_URL>?job_id=job-123`. The response should include `{ "status": "processing" }` until complete, then `{ "status": "completed", "audio_url": "https://..." }` (or `url`).
+The app does not POST the browser prompt to a generic `/generate` REST endpoint. The server discovers the private Space's Gradio schema at `/gradio_api/info`, submits one queued task to `/gradio_api/call/{api_name}`, and polls its Server-Sent Events stream. The token is attached only by server functions.
 
+Set `ACESTEP_API_URL` to the Space root URL. Do not append `/generate`, `/v1/music/generate`, or a Gradio API path.
+
+When generation completes, the adapter retrieves the audio from the same Space host, validates that the output is an MP3, and stores it in the private Preview Supabase Storage bucket under the authenticated user's path. It returns a seven-day signed download URL. Non-MP3 output is rejected, not renamed.
+
+The Preview Supabase project is intentionally separate from Production. The adapter may create a **private** `suno-audio` Storage bucket in that Preview project when it is first needed; it will not touch the Production bucket when Preview is configured correctly.
+
+### First Vietnamese music test
+
+1. Open the Vercel Preview and sign in with a Preview Supabase test account.
+2. Enter a short Vietnamese prompt, for example `Vietnamese acoustic ballad, warm piano, gentle female lead vocal`.
+3. Put a few Vietnamese lyric lines in the separate Lyrics field. Choose a short generation duration first (about 20–30 seconds).
+4. Click **Tạo nhạc** and let the same queued job be polled. Do not click again while the first job is processing.
+5. Confirm the track becomes playable, listen to it, check the duration/file metadata and use **Tải xuống**.
+6. Inspect browser Network requests: the Hugging Face token must not appear in any browser request or response.
+
+A successful Space build and a green unit-test run do not prove that the real model can generate a Vietnamese MP3. The end-to-end generation test remains a separate acceptance step.
 ### Video generation
 
 `POST /api/video/generate` forwards prompt, style, aspect ratio, duration, motion and negative prompt to `WAN_API_URL`. The same immediate URL / async job contract applies, using `WAN_STATUS_URL`.
@@ -74,7 +84,7 @@ For async jobs, configure `ACESTEP_STATUS_URL`. The app polls it as `GET <ACESTE
 
 - Provider URLs are read only from server environment variables, not from browser input.
 - Provider errors are shortened before being returned to the browser; raw provider payloads and stack traces are not exposed by the proxy.
-- `/api/health` reports whether synchronous generation and asynchronous status polling are configured, without exposing endpoint URLs or secrets.
+- `/api/health` checks the configured private Space root and authenticated Gradio endpoint without exposing endpoint URLs or secrets.
 - Provider URLs must use HTTPS in production.
 - The proxy has a 55-second upstream submission timeout. Long-running model jobs must return a job ID quickly and be polled through the status endpoint.
 - These endpoints are not an authenticated public multi-user service. Before opening public generation to strangers, add authentication, per-user quotas, abuse protection, and persistent job ownership.
@@ -114,8 +124,8 @@ Implemented in this package:
 
 Not yet implemented / requires further integration:
 
-- A guaranteed free public ACE-Step/Wan inference endpoint (none is bundled).
-- Direct adapters for a specific hosted provider's changing API schema.
+- An already-created private Space in your Hugging Face account (the deployment helper creates it after you run the script locally).
+- An unlimited free ACE-Step GPU service or guaranteed inference queue.
 - Persistent Supabase database, user accounts, cloud media storage and job queue.
 - AI songwriter integration, licensed voice identity library, voice cloning, scene generation and automatic YouTube upload.
 - Full UI translation coverage and production-grade multi-user authorization.
