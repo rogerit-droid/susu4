@@ -6,7 +6,7 @@ A free-first music and music-video workspace based on the original static projec
 
 - Vercel hosts the web app and lightweight API proxy. It does **not** run ACE-Step or Wan model weights.
 - This project does not ship a free hosted inference endpoint. No stable, unlimited, high-quality free hosted endpoint can be promised.
-- Music generation is wired to an **ACE-Step-compatible endpoint** using `ACESTEP_API_URL`. You must supply an endpoint you are authorized to use. It can be a community-hosted free Space while its public quota is available, or a separately hosted ACE-Step deployment. The app does not automatically fall back to paid APIs.
+- Music generation uses the ACE-Step 1.5 Hugging Face Space through its Gradio Queue API. Set `ACESTEP_API_URL` to the Space root URL and keep `HF_TOKEN` server-side in Vercel. The public ZeroGPU Space remains subject to Hugging Face quota and availability.
 - Video generation is wired to a **Wan-compatible endpoint** using `WAN_API_URL`. It remains disabled until configured. No paid video provider is called automatically.
 - The MV Composer is local browser processing: it combines a local audio file, user-provided images, title and optional lyrics. It does not create AI motion footage. It records WebM first and attempts MP4 H.264/AAC conversion through FFmpeg.wasm loaded from jsDelivr. If the browser, memory, CDN or codec prevents conversion, the WebM output remains available.
 - MP3/WAV export from the AI provider is not transcoded by the app. The provider must return an audio URL in a supported format. The app's local MV export is video output.
