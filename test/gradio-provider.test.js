@@ -206,6 +206,8 @@ test('private ACE-Step Space scaffold pins MIT source and requests only ZeroGPU'
   assert.match(app,/vocal_language=language/);
   assert.match(app,/actual_duration_seconds/);
   assert.match(deploy,/private=True/);
+  assert.match(deploy,/space_hardware="zero-a10g"/);
+  assert.match(deploy,/api\.update_repo_settings/);
   assert.match(deploy,/hardware="zero-a10g"/);
   assert.doesNotMatch(deploy,/hf_[A-Za-z0-9]{20,}/);
   assert.match(readme,/ACE-Step 1\.5/);
