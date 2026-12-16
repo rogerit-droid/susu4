@@ -18,7 +18,8 @@ const original = {
   url: process.env.ACESTEP_API_URL,
   key: process.env.ACESTEP_API_KEY,
   hfToken: process.env.HF_TOKEN,
-  nodeEnv: process.env.NODE_ENV
+  nodeEnv: process.env.NODE_ENV,
+  fetch: global.fetch
 };
 test.afterEach(() => {
   if (original.url === undefined) delete process.env.ACESTEP_API_URL; else process.env.ACESTEP_API_URL = original.url;
