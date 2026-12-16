@@ -309,7 +309,7 @@ async function proxyStatus(req, res, opts = {}) {
   if (kind === 'music') {
     const prefix = req.premium ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
     const apiUrl = process.env[prefix + 'API_URL'];
-    const protocol = process.env[prefix + 'API_PROTOCOL'] || (req.premium ? 'rest' : (process.env.ACESTEP_API_PROTOCOL || 'rest'));
+    const protocol = process.env[prefix + 'API_PROTOCOL'] || (req.premium ? 'rest' : (process.env.ACESTEP_API_PROTOCOL || 'gradio'));
     const token = process.env[prefix + 'API_KEY'] || (req.premium ? process.env.ACESTEP_PREMIUM_HF_TOKEN : process.env.HF_TOKEN);
     if (protocol === 'gradio') {
       return proxyGradioStatus(
