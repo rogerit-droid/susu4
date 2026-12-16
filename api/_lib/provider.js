@@ -1,5 +1,6 @@
 // Allow long lyrics and style descriptions while retaining a defensive request-size ceiling.
 const MAX_BODY = 4 * 1024 * 1024;
+const DEFAULT_ACESTEP_API_URL = 'https://ace-music-ace-step-v1-5.hf.space/v1/music/generate';
 
 function send(res, status, body) {
   res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(body));
@@ -48,7 +49,7 @@ function safeProviderError(data, fallback) {
 async function proxyGenerate(req, res, kind, opts = {}) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   const env = opts.env || (kind === 'music'
-    ? { url: process.env.ACESTEP_API_URL, key: process.env.ACESTEP_API_KEY }
+    ? { url: process.env.ACESTEP_API_URL || DEFAULT_ACESTEP_API_URL, key: process.env.ACESTEP_API_KEY || process.env.HF_TOKEN }
     : { url: process.env.WAN_API_URL, key: process.env.WAN_API_KEY });
   if (!env.url) return send(res, 503, {
     error: kind === 'music'
@@ -104,12 +105,12 @@ async function proxyStatus(req, res) {
   if (!jobId || jobId.length > 200) return send(res, 400, { error: 'jobId không hợp lệ.' });
   let statusUrl = kind === 'music' ? process.env.ACESTEP_STATUS_URL : process.env.WAN_STATUS_URL;
   // ACE-Step's documented native status route is GET /v1/jobs/{job_id}.
-  if (!statusUrl && kind === 'music' && process.env.ACESTEP_API_URL) {
-    const base = new URL(process.env.ACESTEP_API_URL);
+  if (!statusUrl && kind === 'music') {
+    const base = new URL(process.env.ACESTEP_API_URL || DEFAULT_ACESTEP_API_URL);
     base.pathname = base.pathname.replace(/\/v1\/music\/generate\/?$/, '').replace(/\/$/, '');
     statusUrl = base.toString().replace(/\/$/, '') + '/v1/jobs/{job_id}';
   }
-  let key = kind === 'music' ? process.env.ACESTEP_API_KEY : process.env.WAN_API_KEY;
+  let key = kind === 'music' ? (process.env.ACESTEP_API_KEY || process.env.HF_TOKEN) : process.env.WAN_API_KEY;
   if (req.premium && kind === 'music') {
     statusUrl = process.env.ACESTEP_PREMIUM_STATUS_URL;
     key = process.env.ACESTEP_PREMIUM_API_KEY;
@@ -132,4 +133,4 @@ async function proxyStatus(req, res) {
     return send(res, 200, { status, url: resolved, error: data.error || data.message || null });
   } catch (e) { return send(res, 502, { error: e.message || 'Không thể kiểm tra trạng thái job.' }); }
 }
-module.exports = { send, proxyGenerate, proxyStatus, isAllowedUrl };
+module.exports = { send, proxyGenerate, proxyStatus, isAllowedUrl, DEFAULT_ACESTEP_API_URL };
