@@ -49,7 +49,7 @@ function safeProviderError(data, fallback) {
 async function proxyGenerate(req, res, kind, opts = {}) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   const env = opts.env || (kind === 'music'
-    ? { url: process.env.ACESTEP_API_URL || DEFAULT_ACESTEP_API_URL, key: process.env.ACESTEP_API_KEY || process.env.HF_TOKEN }
+    ? { url: process.env.ACESTEP_API_URL || (process.env.ACESTEP_ALLOW_PUBLIC_SPACE === 'true' ? DEFAULT_ACESTEP_API_URL : undefined), key: process.env.ACESTEP_API_KEY || process.env.HF_TOKEN }
     : { url: process.env.WAN_API_URL, key: process.env.WAN_API_KEY });
   if (!env.url) return send(res, 503, {
     error: kind === 'music'
@@ -105,8 +105,9 @@ async function proxyStatus(req, res) {
   if (!jobId || jobId.length > 200) return send(res, 400, { error: 'jobId không hợp lệ.' });
   let statusUrl = kind === 'music' ? process.env.ACESTEP_STATUS_URL : process.env.WAN_STATUS_URL;
   // ACE-Step's documented native status route is GET /v1/jobs/{job_id}.
-  if (!statusUrl && kind === 'music') {
-    const base = new URL(process.env.ACESTEP_API_URL || DEFAULT_ACESTEP_API_URL);
+  const musicApiUrl = process.env.ACESTEP_API_URL || (process.env.ACESTEP_ALLOW_PUBLIC_SPACE === 'true' ? DEFAULT_ACESTEP_API_URL : undefined);
+  if (!statusUrl && kind === 'music' && musicApiUrl) {
+    const base = new URL(musicApiUrl);
     base.pathname = base.pathname.replace(/\/v1\/music\/generate\/?$/, '').replace(/\/$/, '');
     statusUrl = base.toString().replace(/\/$/, '') + '/v1/jobs/{job_id}';
   }
