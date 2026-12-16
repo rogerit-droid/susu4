@@ -46,10 +46,11 @@ test('maps Studio fields to Gradio Space inputs and preserves long Vietnamese ly
     lyrics:'',
     duration:180,
     vocal_language:'vi',
+    vocal:'female',
     instrumental:false
   });
   assert.equal(input.data.length,6);
-  assert.equal(input.data[0],'acoustic, ballad, lofi');
+  assert.equal(input.data[0],'acoustic, ballad, lofi, female lead vocal');
   assert.equal(input.data[1],'');
   assert.equal(input.data[2],'Dòng lời tiếng Việt '.repeat(120));
   assert.equal(input.data[3],180);
@@ -65,11 +66,12 @@ test('keeps normal prompt, style and lyrics in the exact six-input Gradio order'
     lyrics:'Mưa qua hiên nhà',
     duration:20,
     vocal_language:'vi',
+    vocal:'female',
     instrumental:false
   });
   assert.deepEqual(input.data,[
     'Vietnamese acoustic ballad',
-    'piano, female vocal',
+    'piano, female vocal, female lead vocal',
     'Mưa qua hiên nhà',
     20,
     'vi',
@@ -129,7 +131,7 @@ test('submits to the private Gradio endpoint with the HF token only in server-si
   const submitted=JSON.parse(calls[0].options.body);
   assert.deepEqual(submitted.data,[
     'Vietnamese ballad',
-    'acoustic',
+    'acoustic, female lead vocal',
     'Đêm nay trăng sáng',
     20,
     'vi',
