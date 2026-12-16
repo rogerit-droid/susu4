@@ -19,8 +19,8 @@ A free-first music and music-video workspace based on the original static projec
 
 | Variable | Purpose |
 |---|---|
-| `ACESTEP_API_URL` | Optional override for the default ACE-Music Hugging Face Space; must be a full HTTPS `/v1/music/generate` URL |
-| `HF_TOKEN` | Optional Hugging Face read token for the user's own ZeroGPU quota (server-side only) |
+| `ACESTEP_API_URL` | Explicitly configured ACE-Step endpoint under terms that permit your use; full HTTPS `/v1/music/generate` URL |
+| `ACESTEP_ALLOW_PUBLIC_SPACE` | Set `true` only for non-commercial internal evaluation of the public Space; disabled by default |\n| `HF_TOKEN` | Optional Hugging Face read token for a Free account quota (server-side only); do not use paid-tier tokens unless you accept prepaid billing |
 | `ACESTEP_API_KEY` | Optional alternate name for the provider bearer token |
 | `ACESTEP_STATUS_URL` | Optional HTTPS status endpoint for asynchronous music jobs |
 | `WAN_API_URL` | HTTPS endpoint that accepts the video JSON contract below |
