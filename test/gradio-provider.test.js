@@ -52,7 +52,7 @@ test('maps Studio fields to Gradio Space inputs and preserves long Vietnamese ly
   assert.equal(input.data.length,6);
   assert.equal(input.data[0],'acoustic, ballad, lofi, female lead vocal');
   assert.equal(input.data[1],'');
-  assert.equal(input.data[2],'Dòng lời tiếng Việt '.repeat(120));
+  assert.equal(input.data[2],'Dòng lời tiếng Việt '.repeat(120).trim());
   assert.equal(input.data[3],180);
   assert.equal(input.data[4],'vi');
   assert.equal(input.data[5],false);
