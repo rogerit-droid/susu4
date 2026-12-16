@@ -301,8 +301,8 @@ async function proxyGradioStatus(req, res, options) {
     if (result.status !== 'succeeded') return send(res, 200, { status: 'processing' });
     const stored = await downloadAndStoreAudio(result.audioUrl, {
       ...options,
-      jobId: req.jobId,
-      userId: req.userId
+      jobId: options.jobId || req.jobId,
+      userId: options.userId || req.userId
     });
     return send(res, 200, {
       status: 'completed',
