@@ -32,3 +32,5 @@ begin
   return 'paid';
 end $$;
 revoke execute on function apply_payment from public, anon, authenticated;
+-- The webhook calls this RPC with the Supabase service-role key.
+grant execute on function apply_payment(text,text,bigint) to service_role;
