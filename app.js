@@ -411,7 +411,7 @@
   }
   function extractMediaUrl(data) {
     if (!data) return null;
-    if (typeof data === 'string' && /^https?:\/\//.test(data)) return data;
+    if (typeof data === 'string' && (/^https?:\/\//.test(data) || data.startsWith('/api/music/download?'))) return data;
     // common shapes
     const candidates = [
       data.url, data.audio_url, data.video_url, data.output_url, data.file, data.file_url,
@@ -422,7 +422,7 @@
       data[0]?.url, data[0]?.audio_url, data[0]?.video_url
     ];
     for (const c of candidates) {
-      if (typeof c === 'string' && (c.startsWith('http://') || c.startsWith('https://') || c.startsWith('data:'))) return c;
+      if (typeof c === 'string' && (c.startsWith('http://') || c.startsWith('https://') || c.startsWith('data:') || c.startsWith('/api/music/download?'))) return c;
     }
     return null;
   }
