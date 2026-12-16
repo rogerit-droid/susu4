@@ -287,21 +287,23 @@
       <section class="workspace hidden" id="tab-composer">
         <div class="composer">
           <div class="panel">
-            <div class="panel-header"><h2>MV Composer · 1080p</h2><span class="badge-soft">Local rendering</span></div>
-            <p class="settings-note">Tạo MV từ file nhạc và hình ảnh của bạn ngay trên trình duyệt. Chế độ này không gọi API AI và không phát sinh phí. Video AI chuyển động sẽ được bổ sung khi có provider miễn phí khả dụng.</p>
-            <div class="field"><label for="mvAudio">File nhạc (MP3 / WAV)</label><input id="mvAudio" type="file" accept="audio/*"></div>
-            <div class="field"><label for="mvImages">Hình ảnh phân cảnh (chọn nhiều ảnh)</label><input id="mvImages" type="file" accept="image/*" multiple></div>
+            <div class="panel-header"><h2>MV Composer · Multi-scene</h2><span class="badge-soft">Local rendering</span></div>
+            <p class="settings-note">Ghép nhiều clip AI/ảnh thành một MV theo timeline, đồng bộ với nhạc nền và phụ đề. Xử lý cục bộ trên trình duyệt; không tải file của bạn lên server và không gọi API AI khi render.</p>
+            <div class="field"><label for="mvAudio">Nhạc nền (MP3 / WAV)</label><input id="mvAudio" type="file" accept="audio/*"></div>
+            <div class="field"><label for="mvScenes">Thêm phân cảnh (ảnh hoặc clip AI video, có thể chọn nhiều file)</label><input id="mvScenes" type="file" accept="image/*,video/*" multiple><small class="muted">Ảnh mặc định 6 giây; video lấy thời lượng gốc. Bạn có thể chỉnh từng cảnh và dùng ↑ / ↓ để sắp xếp.</small></div>
+            <div class="field"><label>Timeline phân cảnh</label><div id="mvSceneList" aria-live="polite"><p class="muted">Chưa có phân cảnh.</p></div></div>
+            <div class="field"><label for="mvSubtitleFile">File phụ đề có thời gian (SRT / WebVTT, tùy chọn)</label><input id="mvSubtitleFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip"><small class="muted">Hỗ trợ cue có mốc thời gian; nếu không chọn file, lời bài hát bên dưới sẽ tự chia đều theo thời lượng nhạc.</small></div>
             <div class="field-row">
               <div class="field"><label for="mvRatio">Tỉ lệ khung hình</label><select id="mvRatio"><option value="16:9">YouTube 16:9</option><option value="9:16">Shorts 9:16</option><option value="1:1">Vuông 1:1</option></select></div>
               <div class="field"><label for="mvQuality">Độ phân giải</label><select id="mvQuality"><option value="1080" selected>1080p</option><option value="720">720p</option></select></div>
             </div>
             <div class="field"><label for="mvTitle">Tiêu đề hiển thị (tùy chọn)</label><input id="mvTitle" type="text" maxlength="100" placeholder="Tên bài hát"></div>
-            <div class="field"><label for="mvLyrics">Lời bài hát / phụ đề (tùy chọn)</label><textarea id="mvLyrics" rows="4" placeholder="Dán lời bài hát để hiển thị trong MV..."></textarea></div>
-            <div class="actions"><button class="btn-secondary" id="mvPreviewBtn">Xem trước</button><button class="btn-primary" id="mvRenderBtn">Tạo MV</button></div>
-            <p class="disclaimer" id="mvStatus">Chọn một file nhạc và ít nhất một hình ảnh để bắt đầu. MP4 sẽ được tạo bằng FFmpeg.wasm nếu trình duyệt hỗ trợ; WebM là định dạng dự phòng.</p>
+            <div class="field"><label for="mvLyrics">Lời bài hát / phụ đề dự phòng (tùy chọn)</label><textarea id="mvLyrics" rows="4" placeholder="Dán lời bài hát; mỗi dòng sẽ hiển thị lần lượt nếu không có file SRT/VTT..."></textarea></div>
+            <div class="actions"><button class="btn-secondary" id="mvPreviewBtn">Xem trước</button><button class="btn-primary" id="mvRenderBtn">Render MV</button></div>
+            <p class="disclaimer" id="mvStatus">Chọn nhạc nền và thêm các phân cảnh để bắt đầu. Clip video được ghép lần lượt; âm thanh đầu ra sử dụng file nhạc nền. Xuất MP4 nếu FFmpeg.wasm chạy được, nếu không sẽ giữ WebM.</p>
           </div>
         </div>
-        <div class="results"><div class="panel"><div class="panel-header"><h2>Preview MV</h2><span class="muted">1920 × 1080</span></div><div class="mv-preview-wrap"><canvas id="mvCanvas" width="1920" height="1080"></canvas></div><div class="field"><a id="mvDownload" class="download-link hidden" download> Tải video đã render </a></div></div></div>
+        <div class="results"><div class="panel"><div class="panel-header"><h2>Preview MV</h2><span class="muted">720p / 1080p</span></div><div class="mv-preview-wrap"><canvas id="mvCanvas" width="1920" height="1080"></canvas></div><div class="field"><a id="mvDownload" class="download-link hidden" download>Tải video đã render</a></div></div></div>
       </section>
 
       <!-- LIBRARY TAB -->
@@ -372,6 +374,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="account.js"></script>
   <script src="app.js"></script>
+  <script src="subtitle.js"></script>
   <script src="composer.js"></script>
   <script src="i18n.js"></script>
 </body>
