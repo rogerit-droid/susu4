@@ -1,5 +1,3 @@
-const { DEFAULT_ACESTEP_API_URL } = require('./_lib/provider');
-
 module.exports = (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const publicSpaceEnabled = process.env.ACESTEP_ALLOW_PUBLIC_SPACE === 'true';
