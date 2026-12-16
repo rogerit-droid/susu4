@@ -40,5 +40,6 @@ test('Trial and payment schema prevent repeated trial and transaction identifier
   assert.match(sql, /create table trial_claims\(email text primary key\)/);
   assert.match(sql, /insert into trial_claims values\(lower\(new\.email\)\) on conflict do nothing/);
   assert.match(sql, /create table payments\(txid text primary key/);
-  assert.match(sql, /o\.amount<>p_amount/);\n  assert.match(sql, /grant execute on function apply_payment\\(text,text,bigint\\) to service_role/i);
+  assert.match(sql, /o\.amount<>p_amount/);
+  assert.match(sql, /grant execute on function apply_payment\\(text,text,bigint\\) to service_role/i);
 });
