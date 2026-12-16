@@ -94,6 +94,7 @@ def _prepare_caption_and_lyrics(prompt, style, lyrics):
     if not lyrics and len(prompt) > 500:
         lyrics = prompt
         prompt = style or "Vietnamese vocal pop song with expressive melodic arrangement"
+        style = ""
         moved_prompt_to_lyrics = True
 
     caption = ", ".join(part for part in (prompt, style) if part)
