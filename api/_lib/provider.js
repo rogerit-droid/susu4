@@ -70,8 +70,8 @@ async function proxyGenerate(req, res, kind, opts = {}) {
       audio_duration: Math.max(10, Math.min(600, Number(payload.duration) || 180)),
       vocal_language: payload.vocal_language || 'vi',
       audio_format: 'mp3',
-      thinking: true,
-      use_format: true,
+      thinking: false,
+      use_format: false,
       batch_size: 1,
       inference_steps: 8
     };
