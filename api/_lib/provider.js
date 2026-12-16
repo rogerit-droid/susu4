@@ -106,13 +106,14 @@ function makeGradioInput(payload) {
     prompt = style || 'Vietnamese acoustic ballad with expressive lead vocal';
     promptRoutedToLyrics = true;
   }
-  const caption = [prompt, style].filter(Boolean).join(', ');
-  if (caption.length > 500) throw new Error('Mô tả nhạc vượt giới hạn 500 ký tự của ACE-Step.');
+  if (prompt.length > 500) throw new Error('Mô tả nhạc vượt giới hạn 500 ký tự của ACE-Step.');
+  if (style.length > 300) throw new Error('Phong cách / Tags vượt giới hạn 300 ký tự.');
   if (lyrics.length > 4096) throw new Error('Lời bài hát vượt giới hạn 4096 ký tự của ACE-Step.');
 
   return {
     data: [
-      caption,
+      prompt,
+      promptRoutedToLyrics ? '' : style,
       lyrics,
       Math.max(10, Math.min(180, Number(payload.duration) || 20)),
       payload.vocal_language || 'vi',
