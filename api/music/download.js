@@ -65,7 +65,6 @@ module.exports = async (req, res) => {
       ? (process.env.ACESTEP_PREMIUM_HF_TOKEN || process.env.ACESTEP_PREMIUM_API_KEY)
       : (process.env.HF_TOKEN || process.env.ACESTEP_API_KEY);
     if (token) {
-      headers.Authorization = 'Bearer ' + token;
       headers['X-HF-Authorization'] = 'Bearer ' + token;
     }
     const upstream = await fetch(url.toString(), { headers, signal: AbortSignal.timeout(30000) });
