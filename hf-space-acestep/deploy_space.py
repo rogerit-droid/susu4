@@ -35,11 +35,12 @@ def main() -> int:
         repo_type="space",
         space_sdk="gradio",
         private=True,
+        space_hardware="zero-a10g",
         exist_ok=True,
     )
     # If a Space with this name already existed, enforce private visibility
     # rather than assuming create_repo(private=True) changed its visibility.
-    api.update_repo_visibility(
+    api.update_repo_settings(
         repo_id=repo_id,
         repo_type="space",
         private=True,
