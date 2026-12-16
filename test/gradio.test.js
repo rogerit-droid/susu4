@@ -88,6 +88,13 @@ test('finds a Gradio audio file and converts its local path to a Space file URL'
   assert.equal(url, SPACE + '/gradio_api/file=%2Ftmp%2Fgradio%2Fsong.mp3');
 });
 
+test('finds audio paths returned as Gradio FileData value strings', () => {
+  const url = findAudio({ value: '/tmp/gradio/generated-track.mp3', orig_name: 'generated-track.mp3' }, SPACE);
+  assert.equal(url, SPACE + '/gradio_api/file=%2Ftmp%2Fgradio%2Fgenerated-track.mp3');
+  const nested = findAudio({ data: [{ value: '/tmp/gradio/second-track.mp3' }] }, SPACE);
+  assert.equal(nested, SPACE + '/gradio_api/file=%2Ftmp%2Fgradio%2Fsecond-track.mp3');
+});
+
 test('submits the Gradio positional data array and returns a wrapped async job ID', async () => {
   const originalFetch = global.fetch;
   const calls = [];
