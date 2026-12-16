@@ -31,13 +31,13 @@ function mediaUrl(data) {
     data?.output_url, data?.file_url, data?.file,
     data?.data?.url, data?.data?.audio_url, data?.data?.audioUrl,
     data?.data?.video_url, data?.data?.file_url,
-    data?.result?.url, data?.result?.audio_url, data?.result?.audioUrl,
+    data?.result?.url, data?.result?.audio_url, data?.result?.audioUrl, data?.result?.first_audio_path, data?.result?.audio_paths?.[0], data?.result?.second_audio_path,
     data?.result?.video_url, data?.output?.url, data?.output?.audio_url,
     data?.output?.[0], data?.data?.[0]?.url, data?.data?.[0]?.audio_url,
     data?.outputs?.[0]?.url, data?.outputs?.[0]?.audio_url,
     data?.audios?.[0]?.url, data?.files?.[0]?.url
   ];
-  return candidates.find(v => typeof v === 'string' && /^https:\/\//i.test(v)) || null;
+  return candidates.find(v => typeof v === 'string' && (/^https:\/\//i.test(v) || v.startsWith('/v1/audio?'))) || null;
 }
 function safeProviderError(data, fallback) {
   const value = data?.detail || data?.message || data?.error || data?.errors?.[0]?.message;
@@ -60,7 +60,22 @@ async function proxyGenerate(req, res, kind, opts = {}) {
   try { payload = await readJson(req); }
   catch (e) { return send(res, 400, { error: e.message || 'JSON không hợp lệ.' }); }
   if (!payload || typeof payload.prompt !== 'string' || !payload.prompt.trim()) return send(res, 400, { error: 'Thiếu prompt.' });
-  // Máy chủ quyết định model; bỏ mọi lựa chọn model từ trình duyệt.
+  // Translate the Studio's neutral payload into ACE-Step 1.5's native REST contract.
+  if (kind === 'music' && opts.nativeAceStep !== false) {
+    payload = {
+      caption: [payload.prompt, payload.style || payload.tags].filter(Boolean).join(', '),
+      lyrics: payload.instrumental ? '[Instrumental]' : (payload.lyrics || ''),
+      instrumental: Boolean(payload.instrumental),
+      audio_duration: Math.max(10, Math.min(600, Number(payload.duration) || 180)),
+      vocal_language: payload.vocal_language || 'vi',
+      audio_format: 'mp3',
+      thinking: true,
+      use_format: true,
+      batch_size: 1,
+      inference_steps: 8
+    };
+  }
+  // Server decides model; never trust a model name sent by the browser.
   if (opts.env) { payload = { ...payload }; for (const k of ['model', 'model_name', 'model_path', 'tier']) delete payload[k]; if (env.model) payload.model = env.model; }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 55000);
@@ -73,7 +88,7 @@ async function proxyGenerate(req, res, kind, opts = {}) {
     try { data = JSON.parse(raw); } catch { data = { raw: raw.slice(0, 1500) }; }
     if (!upstream.ok) return send(res, upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502, { error: safeProviderError(data, `Provider trả HTTP ${upstream.status}`) });
     const url = mediaUrl(data);
-    if (url) return send(res, 200, { url, status: 'completed', provider: kind === 'music' ? 'ACE-Step' : 'Wan' });
+    if (url) return send(res, 200, { url: url.startsWith('/') ? new URL(url, env.url).toString() : url, status: 'completed', provider: kind === 'music' ? 'ACE-Step' : 'Wan' });
     const jobId = data?.job_id || data?.task_id || data?.id || data?.data?.job_id || data?.data?.task_id;
     if (jobId && String(jobId).length <= 200) return send(res, 202, { job_id: opts.wrapJob ? opts.wrapJob(String(jobId)) : String(jobId), status: data.status || 'queued', provider: kind === 'music' ? 'ACE-Step' : 'Wan' });
     return send(res, 502, { error: 'Provider đã phản hồi nhưng định dạng chưa tương thích. Adapter cần trả URL audio/video hoặc job_id/task_id.' });
@@ -88,6 +103,12 @@ async function proxyStatus(req, res) {
   const jobId = String(req.query?.jobId || '');
   if (!jobId || jobId.length > 200) return send(res, 400, { error: 'jobId không hợp lệ.' });
   let statusUrl = kind === 'music' ? process.env.ACESTEP_STATUS_URL : process.env.WAN_STATUS_URL;
+  // ACE-Step's documented native status route is GET /v1/jobs/{job_id}.
+  if (!statusUrl && kind === 'music' && process.env.ACESTEP_API_URL) {
+    const base = new URL(process.env.ACESTEP_API_URL);
+    base.pathname = base.pathname.replace(/\\/v1\\/music\\/generate\\/?$/, '').replace(/\\/$/, '');
+    statusUrl = base.toString().replace(/\\/$/, '') + '/v1/jobs/{job_id}';
+  }
   let key = kind === 'music' ? process.env.ACESTEP_API_KEY : process.env.WAN_API_KEY;
   if (req.premium && kind === 'music') {
     statusUrl = process.env.ACESTEP_PREMIUM_STATUS_URL;
@@ -97,7 +118,9 @@ async function proxyStatus(req, res) {
     key = process.env.WAN_PREMIUM_API_KEY;
   }
   if (!statusUrl || !isAllowedUrl(statusUrl)) return send(res, 503, { error: 'Provider chưa cấu hình status endpoint HTTPS.' });
-  const u = new URL(statusUrl); u.searchParams.set('job_id', req.upstreamJobId || jobId);
+  const upstreamId = req.upstreamJobId || jobId;
+  const u = new URL(statusUrl.replace('{job_id}', encodeURIComponent(upstreamId)));
+  if (!statusUrl.includes('{job_id}')) u.searchParams.set('job_id', upstreamId);
   try {
     const headers = { Accept: 'application/json' }; if (key) headers.Authorization = `Bearer ${key}`;
     const r = await fetch(u.toString(), { headers, signal: AbortSignal.timeout(15000) });
@@ -105,7 +128,8 @@ async function proxyStatus(req, res) {
     if (!r.ok) return send(res, r.status, { error: safeProviderError(data, `Status provider HTTP ${r.status}`) });
     const url = mediaUrl(data);
     const status = String(data.status || data.state || (url ? 'completed' : 'processing')).toLowerCase();
-    return send(res, 200, { status, url, error: data.error || data.message || null });
+    const resolved = url ? (url.startsWith('/') ? new URL(url, statusUrl.replace('{job_id}', encodeURIComponent(upstreamId))).toString() : url) : null;
+    return send(res, 200, { status, url: resolved, error: data.error || data.message || null });
   } catch (e) { return send(res, 502, { error: e.message || 'Không thể kiểm tra trạng thái job.' }); }
 }
 module.exports = { send, proxyGenerate, proxyStatus, isAllowedUrl };
