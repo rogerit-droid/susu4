@@ -37,6 +37,16 @@ def main() -> int:
         private=True,
         exist_ok=True,
     )
+    # If a Space with this name already existed, enforce private visibility
+    # rather than assuming create_repo(private=True) changed its visibility.
+    api.update_repo_visibility(
+        repo_id=repo_id,
+        repo_type="space",
+        private=True,
+    )
+    space_info = api.repo_info(repo_id=repo_id, repo_type="space")
+    if not getattr(space_info, "private", False):
+        raise RuntimeError("Could not enforce private visibility for the ACE-Step Space.")
 
     with tempfile.TemporaryDirectory(prefix="acestep-source-") as temp:
         source = Path(temp) / "ACE-Step-1.5"
@@ -59,7 +69,7 @@ def main() -> int:
         folder_path=str(SPACE_DIR),
         repo_id=repo_id,
         repo_type="space",
-        ignore_patterns=["**/__pycache__/**", "**/*.pyc", "**/.DS_Store"],
+        ignore_patterns=["deploy-space.ps1", "deploy_space.py", "**/__pycache__/**", "**/*.pyc", "**/.DS_Store", "**/.env*"],
         commit_message=f"Deploy pinned ACE-Step 1.5 source {UPSTREAM_COMMIT[:12]}",
     )
 
