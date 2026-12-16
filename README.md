@@ -5,7 +5,7 @@ A free-first music and music-video workspace based on the original static projec
 ## Important: what is and is not free
 
 - Vercel hosts the web app and lightweight API proxy. It does **not** run ACE-Step or Wan model weights.
-- The official **ACE-Music/Ace-Step-v1.5 Hugging Face Space** is currently listed as Running on ZeroGPU and exposes a REST API (`POST /v1/music/generate`, `GET /v1/jobs/{job_id}`, `/v1/audio`). The adapter is present, but the public Space is **disabled by default**. To test it for non-commercial internal evaluation only, set `ACESTEP_ALLOW_PUBLIC_SPACE=true`; otherwise configure a different endpoint in `ACESTEP_API_URL`. Important: the Space repository's current `LICENSE` explicitly restricts using that hosted Space as a commercial API/SaaS generation service. The separate model repository has an MIT license, but that does not automatically grant rights to use this particular hosted Space in a commercial product. Obtain written permission or use a separately hosted model/service under terms that permit your intended use before enabling public production generation. Hugging Face's ZeroGPU quota is 2 minutes/day unauthenticated and 5 minutes/day for Free accounts; PRO/Team/Enterprise can automatically use prepaid credits at $1 per 10 minutes after included quota. This app never attaches a paid-tier HF token by default.
+- The app includes a deployable **private ACE-Step 1.5 Gradio Space** scaffold under `hf-space-acestep/`. It vendors the official ACE-Step source at a pinned commit, uses ZeroGPU, disables the optional 5Hz LM for the first low-quota test, generates MP3, and measures the actual audio duration. The Space is not created automatically in your account; deploy it with the Windows script after Hugging Face CLI login. The app uses its private Gradio queue API with a server-side READ token. A model's MIT license is separate from third-party public demo Space terms; this scaffold runs the model in your own private Space.
 - Video generation is wired to a **Wan-compatible endpoint** using `WAN_API_URL`. It remains disabled until configured. No paid video provider is called automatically.
 - The MV Composer is local browser processing: it builds an ordered scene timeline from user-provided images and AI video clips, supports per-scene durations and reordering, overlays SRT/WebVTT timed captions (or fallback lyric lines), then records WebM and attempts MP4 H.264/AAC conversion through FFmpeg.wasm. Source video audio is muted; the selected music file is the output soundtrack. If MP4 conversion is unavailable, WebM remains available. Long 1080p songs are memory-intensive.
 - MP3/WAV export from the AI provider is not transcoded by the app. The provider must return an audio URL in a supported format. The app's local MV export is video output.
@@ -15,29 +15,81 @@ A free-first music and music-video workspace based on the original static projec
 1. Extract this folder and push its contents to a GitHub repository.
 2. In Vercel, import the repository.
 3. Framework preset: **Other**. Build command: leave empty. Output directory: `.`.
-4. Add Environment Variables only if you have a provider endpoint and have checked its terms and free quota:
+4. Add the ACE-Step variables to the **Preview** environment only. Keep Production variables unchanged until Preview acceptance:
 
 | Variable | Purpose |
 |---|---|
-| `ACESTEP_API_URL` | Explicitly configured ACE-Step endpoint under terms that permit your use; full HTTPS `/v1/music/generate` URL |
-| `ACESTEP_ALLOW_PUBLIC_SPACE` | Set `true` only for non-commercial internal evaluation of the public Space; disabled by default |\n| `HF_TOKEN` | Optional Hugging Face read token for a Free account quota (server-side only); do not use paid-tier tokens unless you accept prepaid billing |
-| `ACESTEP_API_KEY` | Optional alternate name for the provider bearer token |
-| `ACESTEP_STATUS_URL` | Optional HTTPS status endpoint for asynchronous music jobs |
+| `ACESTEP_API_URL` | Private Hugging Face Space URL, e.g. `https://<user>-suno-like-studio-acestep.hf.space` |
+| `ACESTEP_API_PROTOCOL` | Set to `gradio` for this private Space |
+| `HF_TOKEN` | Hugging Face READ token for the private Space; Preview server-side only |
+| `ACESTEP_API_KEY` | Optional alternative server-side bearer token for a compatible REST adapter |
+| `ACESTEP_STATUS_URL` | Optional status URL for legacy REST adapters; not needed for the Gradio Space |
 | `WAN_API_URL` | HTTPS endpoint that accepts the video JSON contract below |
-| `WAN_API_KEY` | Optional server-side bearer token |
+| `WAN_API_KEY` | Optional server-side video bearer token |
 | `WAN_STATUS_URL` | Optional HTTPS status endpoint for asynchronous video jobs |
 
-5. Deploy. Visit `/api/health` to see which providers are configured.
+5. Create a Preview deployment. Visit `/api/health` to confirm `spaceReachable: true`. Do not add the Space token to Production during this test.
 
 Do not put provider keys in frontend code, `localStorage`, GitHub, or `.env` committed to the repository. `.env.example` contains placeholders only.
 
-## Provider adapter contract
+## Private ACE-Step Space
 
-Music uses a built-in ACE-Step 1.5 REST adapter. The public ZeroGPU Space is disabled by default and available only through an explicit internal-test flag; production requires an approved endpoint with suitable license terms. Video now has an experimental direct browser adapter for the official `Lightricks/LTX-2-3` ZeroGPU Space. It uses the Gradio JavaScript Client, supports text-to-video or image-to-video for 1–10 second clips, streams queue status, and imports a returned clip to the local MV Composer. The model is under the LTX-2 Community License, not MIT: remote SaaS use has user-notice/terms obligations, entities with annual revenue of at least US$10 million need a separate commercial license, and applications that compete directly with Lightricks offerings need separate permission. Keep this adapter for internal preview until those license conditions are reviewed and met. It deliberately sends no HF token; anonymous requests share the 2-minute/day ZeroGPU pool. The Space may be busy or unavailable, and generated output URLs are temporary, so download/import the result immediately. A second candidate, `zerogpu-aoti/wan2-2-fp8da-aoti-faster`, is image-to-video only, requires image upload, and supports 0.5–5 second clips; its Gradio upload/queue/status contract remains a separate integration task. HF ZeroGPU account quota is documented as 2 minutes/day anonymous and 5 minutes/day for Free accounts. PRO/Team/Enterprise can consume prepaid credits at $1 per 10 minutes beyond quota; this app does not automatically attach such a token. Direct API integrations are best-effort and not an SLA. Do not add a paid API endpoint unless you explicitly choose to do so.
+The repository includes a deployable Space scaffold in `hf-space-acestep/`. It runs the official ACE-Step 1.5 source pinned to commit `2e59c9d00d62c86ddb3d3b779203a20663f001f7`, on Gradio ZeroGPU. The Space is created **private** and requests `zero-a10g`; the deployment script never falls back to paid hardware.
+
+### Deploy the Space from Windows
+
+Prerequisites: Python 3.11 or later, Git, and a Hugging Face account eligible to create a private ZeroGPU Space.
+
+1. Download this development branch or clone it:
+   ```powershell
+   git clone -b codex/phase3-account-sepay-hardening https://github.com/rogerit-droid/susu4.git
+   cd susu4
+   ```
+2. Install the Hugging Face CLI and sign in:
+   ```powershell
+   python -m pip install --upgrade huggingface_hub
+   hf auth login
+   hf auth whoami
+   ```
+3. Create the private Space and request ZeroGPU:
+   ```powershell
+   .\hf-space-acestep\deploy-space.ps1
+   ```
+4. Wait until the Space build finishes and the Space shows **Running**. If ZeroGPU access is not available, the script stops; it does not buy or select paid GPU hardware.
+5. Create a Hugging Face token with **READ** access to this private Space. Do not paste the token into chat or commit it to Git.
+
+The Space uses the Turbo DiT model, no 5Hz LM, 8 inference steps, a single queue worker, MP3 output and a first-test duration range of 10–180 seconds. ZeroGPU uses shared daily GPU quotas: current Hugging Face documentation lists 2 minutes/day anonymous, 5 minutes/day Free, 40 minutes/day PRO and automatic prepaid-credit billing for eligible paid tiers after included quota. The app does not attach a paid-tier token by default. A quota is not a guarantee of a free generation or queue slot. <Cite refs={["turn260263search3","turn260263search4"]}/>
+
+### Connect Vercel Preview
+
+In Vercel → Project → Settings → Environment Variables, set these values for **Preview only**:
+
+- `ACESTEP_API_URL`: the Space URL printed by the deployment script.
+- `ACESTEP_API_PROTOCOL`: `gradio`.
+- `HF_TOKEN`: the Hugging Face READ token for that private Space.
+
+Redeploy a Preview build after saving the variables. Do not add these values to Production during this validation.
+
+The gateway calls `POST /gradio_api/call/generate`, receives an `event_id`, polls the Server-Sent Events result route and signs the returned MP3 URL for same-origin playback/download. Private Spaces require a READ token; it is sent in the `X-HF-Authorization` header from the server and is never included in browser requests. <Cite refs={["turn260263search0","turn260263search5"]}/>
+
+### First Vietnamese music test
+
+1. Open the Preview URL and sign in to Suno Like Studio.
+2. In the music form, use a short Vietnamese test first: about 20–30 seconds, a brief caption, and lyrics in Vietnamese.
+3. Select the desired vocal type. The gateway adds the selected vocal type to the ACE-Step caption.
+4. Click **Tạo nhạc**. The app submits one Gradio job and polls the same signed event ID; it does not submit a duplicate job when polling times out.
+5. Confirm the result has an MP3 player, play it, inspect the actual-duration metadata and use **Tải xuống**.
+6. Check browser Network requests to confirm no Hugging Face token appears in any browser-side request. The signed MP3 URL expires after 24 hours.
+
+ACE-Step limits caption to under 512 characters and lyrics to under 4096 characters. If the Studio has a long prompt over 500 characters and the separate lyrics field is empty, the adapter routes that long prompt text to the lyrics field rather than truncating it.
+
+### License and deployment separation
+
+The model repository identifies the ACE-Step 1.5 model and code under MIT terms. The hosted public community demo Space is a separate service with its own terms; this setup does not call that public Space. Review model, dependency and Hugging Face platform terms for your intended commercial deployment before opening a public generation service.
 
 ### Music generation
 
-`POST /api/music/generate` forwards the prompt payload to `ACESTEP_API_URL`:
+`POST /api/music/generate` forwards the prompt payload to the configured private Gradio Space when `ACESTEP_API_PROTOCOL=gradio` (the default Preview mode), or to a compatible REST endpoint if explicitly configured:
 
 ```json
 {
@@ -52,7 +104,7 @@ Music uses a built-in ACE-Step 1.5 REST adapter. The public ZeroGPU Space is dis
 }
 ```
 
-The native ACE-Step endpoint accepts the fields documented by the upstream Space API and returns a `job_id`; the app polls `/v1/jobs/{job_id}` and reads `result.first_audio_path` / `result.audio_paths`. For other compatible wrappers, the endpoint may respond with an immediate media URL:
+The private Space uses Gradio's queue API: it returns an `event_id`, and the gateway polls the matching SSE endpoint until the job completes. The response contains an MP3 file plus actual-duration metadata. Legacy REST adapters may still respond with an immediate media URL:
 
 ```json
 { "audio_url": "https://provider.example/result.mp3" }
@@ -64,7 +116,7 @@ or an asynchronous job identifier:
 { "job_id": "job-123", "status": "queued" }
 ```
 
-For async jobs, configure `ACESTEP_STATUS_URL`. The app polls it as `GET <ACESTEP_STATUS_URL>?job_id=job-123`. The response should include `{ "status": "processing" }` until complete, then `{ "status": "completed", "audio_url": "https://..." }` (or `url`).
+For legacy REST async jobs, configure `ACESTEP_STATUS_URL`. The private Gradio Space does not use this variable.
 
 ### Video generation
 
@@ -76,7 +128,7 @@ For async jobs, configure `ACESTEP_STATUS_URL`. The app polls it as `GET <ACESTE
 - Provider errors are shortened before being returned to the browser; raw provider payloads and stack traces are not exposed by the proxy.
 - `/api/health` reports whether synchronous generation and asynchronous status polling are configured, without exposing endpoint URLs or secrets.
 - Provider URLs must use HTTPS in production.
-- The proxy has a 55-second upstream submission timeout. Long-running model jobs must return a job ID quickly and be polled through the status endpoint.
+- The Gradio submit call has a short upstream timeout; generation continues in the Space after it returns an event ID. The status poll can hold a Vercel invocation up to 50 seconds; `vercel.json` sets API function max duration to 60 seconds. The browser polls the same event ID if a status request times out.
 - These endpoints are not an authenticated public multi-user service. Before opening public generation to strangers, add authentication, per-user quotas, abuse protection, and persistent job ownership.
 
 ## Run locally
@@ -114,8 +166,8 @@ Implemented in this package:
 
 Not yet implemented / requires further integration:
 
-- A guaranteed free public ACE-Step/Wan inference endpoint (none is bundled).
-- Direct adapters for a specific hosted provider's changing API schema.
+- A completed Hugging Face Space deployment in the user's account and a tested Vercel Preview connection (the scaffold and adapter are included; account deployment is a separate step).
+- A guaranteed unlimited free inference endpoint or GPU quota.
 - Persistent Supabase database, user accounts, cloud media storage and job queue.
 - AI songwriter integration, licensed voice identity library, voice cloning, scene generation and automatic YouTube upload.
 - Full UI translation coverage and production-grade multi-user authorization.
