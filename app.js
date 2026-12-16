@@ -727,8 +727,12 @@
     const a = document.createElement('a');
     try {
       const media = new URL(track.audioUrl, location.origin);
-      if (media.protocol === 'https:' && media.pathname === '/v1/audio') {
-        a.href = '/api/music/download?url=' + encodeURIComponent(media.href) + '&name=' + encodeURIComponent(safeName(track.title));
+      if (media.origin === location.origin && media.pathname === '/api/music/download') {
+        media.searchParams.set('download', '1');
+        a.href = media.toString();
+        a.download = safeName(track.title) + '.mp3';
+      } else if (media.protocol === 'https:' && media.pathname === '/v1/audio') {
+        a.href = '/api/music/download?url=' + encodeURIComponent(media.href) + '&name=' + encodeURIComponent(safeName(track.title)) + '&download=1';
         a.download = safeName(track.title) + '.mp3';
       } else {
         // Retain direct download for other custom providers that return a direct audio file URL.
