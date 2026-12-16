@@ -97,13 +97,15 @@ function makeGradioInput(payload) {
   let prompt = String(payload.prompt || '').trim();
   let lyrics = String(payload.lyrics || '').trim();
   const style = String(payload.style || payload.tags || '').trim();
+  const voiceLabel = ({ female: 'female lead vocal', male: 'male lead vocal', duet: 'male and female duet vocals' })[String(payload.vocal || '').toLowerCase()] || '';
+  const styleWithVoice = [style, voiceLabel].filter(Boolean).join(', ');
   let promptRoutedToLyrics = false;
 
   // ACE-Step's native caption field is limited to 512 chars. Studio users
   // sometimes paste a complete Vietnamese lyric into the prompt field.
   if (!lyrics && prompt.length > 500) {
     lyrics = prompt;
-    prompt = style || 'Vietnamese acoustic ballad with expressive lead vocal';
+    prompt = styleWithVoice || 'Vietnamese acoustic ballad with expressive lead vocal';
     promptRoutedToLyrics = true;
   }
   if (prompt.length > 500) throw new Error('Mô tả nhạc vượt giới hạn 500 ký tự của ACE-Step.');
@@ -113,7 +115,7 @@ function makeGradioInput(payload) {
   return {
     data: [
       prompt,
-      promptRoutedToLyrics ? '' : style,
+      promptRoutedToLyrics ? '' : styleWithVoice,
       lyrics,
       Math.max(10, Math.min(180, Number(payload.duration) || 20)),
       payload.vocal_language || 'vi',
