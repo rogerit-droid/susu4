@@ -237,12 +237,25 @@ async function pollGradio(options) {
       const completeChunk = buffer.slice(0, boundary + 2);
       buffer = buffer.slice(boundary + 2);
       for (const event of parseSse(completeChunk)) {
-        if (event.event === 'error') throw new Error(clean(event.data, 'ACE-Step Gradio generation failed.'));
+        if (event.event === 'error') {
+          let detail = event.data;
+          try { detail = JSON.parse(event.data); } catch {}
+          const message = detail && typeof detail === 'object'
+            ? (detail.message || detail.error || detail.detail || detail.title)
+            : (typeof detail === 'string' && detail.trim() && detail.trim() !== 'null' ? detail : null);
+          throw new Error(clean(message, 'ACE-Step Gradio báo tác vụ thất bại nhưng không cung cấp nội dung lỗi. Kiểm tra log Space và cấu hình model.'));
+        }
         if (event.event === 'complete') {
           let result;
           try { result = JSON.parse(event.data); } catch { result = event.data; }
+          if (result === null || result === undefined || result === 'null') {
+            throw new Error('Gradio báo hoàn tất nhưng dữ liệu kết quả trả về rỗng (null). Cần kiểm tra output component của ACE-Step Space.');
+          }
           const audioUrl = findAudio(result, options.baseUrl);
-          if (!audioUrl) throw new Error('ACE-Step hoàn tất nhưng không tìm thấy file audio trong kết quả Gradio.');
+          if (!audioUrl) {
+            const shape = Array.isArray(result) ? 'array[' + result.length + ']' : typeof result;
+            throw new Error('ACE-Step hoàn tất nhưng Gradio không trả đường dẫn audio nhận diện được (kiểu kết quả: ' + shape + ').');
+          }
           return { status: 'succeeded', audioUrl };
         }
       }
