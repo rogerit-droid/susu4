@@ -1,5 +1,5 @@
 const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
-const SPACE_HOST = 'ace-music-ace-step-v1-5.hf.space';
+const SPACE_SUFFIX = '.hf.space';
 
 function send(res, status, body) {
   return res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(body));
@@ -17,8 +17,16 @@ function clean(value, fallback) {
 }
 function validateBaseUrl(value) {
   const base = new URL(value);
-  if (base.protocol !== 'https:' || base.hostname !== SPACE_HOST || (base.pathname !== '/' && base.pathname !== '')) {
-    throw new Error('ACESTEP_API_URL phải là URL gốc https://ace-music-ace-step-v1-5.hf.space (không thêm /generate).');
+  const hostname = base.hostname.toLowerCase();
+  if (
+    base.protocol !== 'https:' ||
+    !hostname.endsWith(SPACE_SUFFIX) ||
+    hostname === 'hf.space' ||
+    base.username || base.password || base.port ||
+    (base.pathname !== '/' && base.pathname !== '') ||
+    base.search || base.hash
+  ) {
+    throw new Error('ACESTEP_API_URL phải là URL gốc HTTPS của Space riêng dạng https://<owner>-<space>.hf.space.');
   }
   return base;
 }
@@ -48,19 +56,32 @@ function chooseEndpoint(info) {
 function buildArguments(endpoint, payload, model) {
   const values = {};
   const prompt = String(payload.prompt || '').trim();
-  const caption = [prompt, String(payload.style || payload.tags || '').trim()].filter(Boolean).join(', ');
+  const baseStyle = String(payload.style || payload.tags || '').trim();
+  const voice = String(payload.vocal || '').toLowerCase();
+  const voiceLabel = ({
+    female: 'female lead vocal',
+    male: 'male lead vocal',
+    duet: 'male and female duet vocals'
+  })[voice] || '';
+  const style = [baseStyle, voiceLabel].filter(Boolean).join(', ');
+  const hasSeparateStyle = endpoint.parameters.some(parameter =>
+    ['style', 'tags', 'music_style'].includes(parameterName(parameter).toLowerCase())
+  );
+  const caption = [prompt, hasSeparateStyle ? '' : style].filter(Boolean).join(', ');
+
   for (const parameter of endpoint.parameters) {
     const name = parameterName(parameter);
     const key = name.toLowerCase();
     let value;
     if (['caption', 'prompt', 'description', 'sample_query'].includes(key)) value = caption;
     else if (['lyrics', 'lyric'].includes(key)) value = payload.lyrics || '';
-    else if (['audio_duration', 'duration', 'duration_seconds'].includes(key)) value = Number(payload.duration) || 180;
+    else if (['style', 'tags', 'music_style'].includes(key)) value = style;
+    else if (['audio_duration', 'duration', 'duration_seconds'].includes(key)) value = Math.max(10, Math.min(180, Number(payload.duration) || 30));
     else if (['model', 'model_name', 'dit_model'].includes(key)) value = model || parameter.example_input || parameter.parameter_default;
     else if (['title', 'song_title'].includes(key)) value = payload.title || '';
     else if (['thinking', 'use_format', 'enable_thinking'].includes(key)) value = parameter.parameter_default ?? true;
-    else if (['vocal_language', 'language'].includes(key)) value = payload.language || 'Vietnamese';
-    else if (['instrumental', 'is_instrumental'].includes(key)) value = Boolean(payload.instrumental);
+    else if (['vocal_language', 'language'].includes(key)) value = payload.vocal_language || payload.language || 'vi';
+    else if (['instrumental', 'is_instrumental'].includes(key)) value = Boolean(payload.instrumental || voice === 'instrumental');
     else if (['bpm', 'tempo'].includes(key)) value = Number(payload.bpm || payload.tempo) || null;
     else if (['audio_format', 'format'].includes(key)) value = 'mp3';
     else if (['batch_size', 'num_audios'].includes(key)) value = 1;
@@ -276,7 +297,7 @@ async function downloadAndStoreAudio(audioUrl, options) {
 async function proxyGradioStatus(req, res, options) {
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   try {
-    const result = await pollGradio({ ...options, job: req.upstreamJobId });
+    const result = await pollGradio({ ...options, job: options.upstreamJobId || req.upstreamJobId });
     if (result.status !== 'succeeded') return send(res, 200, { status: 'processing' });
     const stored = await downloadAndStoreAudio(result.audioUrl, {
       ...options,
