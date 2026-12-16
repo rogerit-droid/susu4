@@ -1,4 +1,4 @@
-const { proxyGenerate } = require('../_lib/provider');
+const { proxyGenerate, DEFAULT_ACESTEP_API_URL } = require('../_lib/provider');
 const { getUser, getPlan, sign } = require('../_lib/auth');
 module.exports = async (req, res) => {
   let user, plan;
@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
   const p = premium ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
   const t = premium ? 'p' : 'f';
   return proxyGenerate(req, res, 'music', {
-    env: { url: process.env[p + 'API_URL'], key: process.env[p + 'API_KEY'], model: process.env[p + 'MODEL'] },
+    env: { url: process.env[p + 'API_URL'] || (premium ? undefined : DEFAULT_ACESTEP_API_URL), key: process.env[p + 'API_KEY'] || (premium ? undefined : process.env.HF_TOKEN), model: process.env[p + 'MODEL'] },
     wrapJob: id => `${id}~${t}~${sign(`${user.id}|${t}|${id}`)}`
   });
 };
