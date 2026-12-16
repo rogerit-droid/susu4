@@ -30,7 +30,7 @@ test('Music and video generation require authenticated users and server-side pla
 
 test('Async jobs are bound to owner, kind and signed tier token', () => {
   const jobs = read('api/jobs/status.js');
-  assert.match(jobs, /sign\(\`\$\{user\.id\}\|video\|\$\{tier\}\|\$\{id\}\`\)/);
+  assert.ok(jobs.includes("sign(user.id + '|video|' + tier + '|' + id)"));
   assert.match(jobs, /safeEqual\(mac, expected\)/);
   assert.match(jobs, /req\.premium = tier === 'p'/);
 });
