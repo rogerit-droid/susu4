@@ -723,12 +723,24 @@
       return;
     }
     if (!track.audioUrl) { showToast('Không có file audio để tải.', 'error'); return; }
-    // For remote URLs, try to download via anchor
+    // ACE-Step audio lives on a provider domain; proxy it through an authenticated same-origin download route.
     const a = document.createElement('a');
-    a.href = track.audioUrl;
-    a.download = safeName(track.title) + '.mp3';
-    a.target = '_blank';
-    a.rel = 'noopener';
+    try {
+      const media = new URL(track.audioUrl, location.origin);
+      if (media.protocol === 'https:' && media.pathname === '/v1/audio') {
+        a.href = '/api/music/download?url=' + encodeURIComponent(media.href) + '&name=' + encodeURIComponent(safeName(track.title));
+        a.download = safeName(track.title) + '.mp3';
+      } else {
+        // Retain direct download for other custom providers that return a direct audio file URL.
+        a.href = track.audioUrl;
+        a.download = safeName(track.title) + '.mp3';
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+    } catch {
+      showToast('URL audio không hợp lệ.', 'error');
+      return;
+    }
     document.body.appendChild(a);
     a.click();
     a.remove();
