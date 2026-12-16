@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
   const p = premium ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
   const t = premium ? 'p' : 'f';
   return proxyGenerate(req, res, 'music', {
-    env: { url: process.env[p + 'API_URL'] || (premium ? undefined : DEFAULT_ACESTEP_API_URL), key: process.env[p + 'API_KEY'] || (premium ? undefined : process.env.HF_TOKEN), model: process.env[p + 'MODEL'] },
+    env: { url: process.env[p + 'API_URL'] || (premium || process.env.ACESTEP_ALLOW_PUBLIC_SPACE !== 'true' ? undefined : DEFAULT_ACESTEP_API_URL), key: process.env[p + 'API_KEY'] || (premium ? undefined : process.env.HF_TOKEN), model: process.env[p + 'MODEL'] },
     wrapJob: id => `${id}~${t}~${sign(`${user.id}|${t}|${id}`)}`
   });
 };
