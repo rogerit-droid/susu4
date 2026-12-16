@@ -70,10 +70,10 @@ test('maps UI prompt, style, lyrics and duration to Gradio parameter order', () 
 });
 
 test('parses Gradio SSE completion events', () => {
-  const events = parseSse('event: heartbeat\\n\\ndata: ping\\n\\nevent: complete\\ndata: {"path":"/tmp/song.mp3","mime_type":"audio/mpeg"}\\n\\n');
+  const events = parseSse('event: heartbeat\n\ndata: ping\n\nevent: complete\ndata: {"path":"/tmp/song.mp3","mime_type":"audio/mpeg"}\n\n');
   assert.equal(events.length, 2);
   assert.equal(events[1].event, 'complete');
-  assert.match(events[1].data, /song\\.mp3/);
+  assert.match(events[1].data, /song\.mp3/);
 });
 
 test('finds a Gradio audio file and converts its local path to a Space file URL', () => {
