@@ -18,6 +18,7 @@ const original = {
   url: process.env.ACESTEP_API_URL,
   key: process.env.ACESTEP_API_KEY,
   hfToken: process.env.HF_TOKEN,
+  allowPublicSpace: process.env.ACESTEP_ALLOW_PUBLIC_SPACE,
   nodeEnv: process.env.NODE_ENV,
   fetch: global.fetch
 };
@@ -25,13 +26,15 @@ test.afterEach(() => {
   if (original.url === undefined) delete process.env.ACESTEP_API_URL; else process.env.ACESTEP_API_URL = original.url;
   if (original.key === undefined) delete process.env.ACESTEP_API_KEY; else process.env.ACESTEP_API_KEY = original.key;
   if (original.hfToken === undefined) delete process.env.HF_TOKEN; else process.env.HF_TOKEN = original.hfToken;
+  if (original.allowPublicSpace === undefined) delete process.env.ACESTEP_ALLOW_PUBLIC_SPACE; else process.env.ACESTEP_ALLOW_PUBLIC_SPACE = original.allowPublicSpace;
   if (original.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = original.nodeEnv;
   global.fetch = original.fetch;
 });
 
-test('uses the public ACE-Step Space when no custom endpoint is configured', async () => {
+test('uses the public ACE-Step Space only with explicit test opt-in', async () => {
   delete process.env.ACESTEP_API_URL;
   delete process.env.ACESTEP_API_KEY;
+  process.env.ACESTEP_ALLOW_PUBLIC_SPACE = 'true';
   let calledUrl = '', sentBody = null;
   global.fetch = async (url, options) => {
     calledUrl = String(url);
@@ -51,6 +54,16 @@ test('uses the public ACE-Step Space when no custom endpoint is configured', asy
   assert.equal(sentBody.instrumental, false);
   assert.equal(res.statusCode, 202);
   assert.equal(res.body.job_id, 'public-space-job');
+});
+
+
+test('keeps the public ACE-Step Space disabled when the explicit test flag is absent', async () => {
+  delete process.env.ACESTEP_API_URL;
+  delete process.env.ACESTEP_ALLOW_PUBLIC_SPACE;
+  const res = responseMock();
+  await proxyGenerate(request({ prompt: 'Vietnamese pop ballad' }), res, 'music');
+  assert.equal(res.statusCode, 503);
+  assert.match(res.body.error, /chưa được cấu hình/i);
 });
 
 test('rejects empty prompt before contacting provider', async () => {
