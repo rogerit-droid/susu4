@@ -255,6 +255,16 @@
             </div>
             <p class="disclaimer">Video AI qua API chỉ hoạt động khi có provider tương thích được cấu hình. Bạn cũng có thể mở các dịch vụ có lượt dùng miễn phí, tạo clip rồi tải về để ghép trong MV Composer.</p>
             <div class="settings-note-box" style="margin-top:14px">
+              <strong>Thử nghiệm API video miễn phí trực tiếp · Hugging Face ZeroGPU</strong>
+              <p><a href="https://huggingface.co/spaces/Lightricks/LTX-2-3" target="_blank" rel="noopener noreferrer">LTX-2.3 · Lightricks</a> — Space đang chạy trên ZeroGPU; hỗ trợ text-to-video và image-to-video, clip 1–10 giây. Có thể gọi qua Gradio JavaScript API.</p>
+              <p><a href="https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster" target="_blank" rel="noopener noreferrer">Wan 2.2 Fast · Image-to-Video</a> — Space ZeroGPU, yêu cầu ảnh đầu vào và giới hạn clip ngắn khoảng 0,5–5 giây.</p>
+              <p class="muted">LTX adapter bên dưới dùng lượt anonymous công khai (không gửi HF Token, không tự chuyển sang API trả phí). Hugging Face ghi quota ZeroGPU miễn phí là 2 phút/ngày khi chưa đăng nhập; tài khoản Free có 5 phút/ngày khi gọi có token. Hàng đợi và thời gian xử lý có thể thay đổi.</p>
+              <div class="field"><label for="hfLtxImage">Ảnh tham chiếu (tùy chọn, Image-to-Video)</label><input id="hfLtxImage" type="file" accept="image/*"></div>
+              <div class="actions"><button class="btn-secondary" id="hfLtxGenerateBtn" type="button">Tạo clip với LTX-2.3 (ZeroGPU)</button></div>
+              <p class="muted" id="hfLtxStatus" aria-live="polite">Khi không chọn ảnh, LTX-2.3 sẽ tạo clip từ prompt. Thời lượng được giới hạn tối đa 10 giây.</p>
+              <div id="hfLtxResult" class="hidden" aria-live="polite"></div>
+            </div>
+            <div class="settings-note-box" style="margin-top:14px">
               <strong>AI Video có lượt dùng miễn phí (mở dịch vụ chính thức)</strong>
               <p><a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Google Flow · Veo</a> — Google công bố 50 Flow credits mỗi ngày cho tài khoản không đăng ký; quyền tạo video có thể bị giới hạn theo giờ cao điểm và khu vực.</p>
               <p><a href="https://kling.ai/feature/text-to-video" target="_blank" rel="noopener noreferrer">Kling AI · Text / Image to Video</a> — có lượt tạo miễn phí cho tài khoản đủ điều kiện; số credit, model và watermark tùy tài khoản.</p>
