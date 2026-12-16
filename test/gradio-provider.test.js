@@ -109,6 +109,7 @@ test('submits to the private Gradio endpoint with the HF token only in server-si
       style:'acoustic',
       lyrics:'Đêm nay trăng sáng',
       duration:20,
+      vocal:'female',
       instrumental:false
     }},
     res,
