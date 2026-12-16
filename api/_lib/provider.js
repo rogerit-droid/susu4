@@ -58,7 +58,6 @@ function providerBaseUrl(value) {
 function gradioAuthHeaders(token) {
   const headers = { Accept: 'application/json, text/event-stream' };
   if (token) {
-    headers.Authorization = 'Bearer ' + token;
     headers['X-HF-Authorization'] = 'Bearer ' + token;
   }
   return headers;
