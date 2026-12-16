@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { proxyGenerate } = require('../api/_lib/provider');
+const { proxyGenerate, DEFAULT_ACESTEP_API_URL } = require('../api/_lib/provider');
 
 function responseMock() {
   return {
@@ -12,31 +12,40 @@ function responseMock() {
     send(value) { this.body = JSON.parse(value); return this; }
   };
 }
-
-function request(body, method = 'POST') {
-  return { method, body };
-}
+function request(body, method = 'POST') { return { method, body }; }
 
 const original = {
   url: process.env.ACESTEP_API_URL,
   key: process.env.ACESTEP_API_KEY,
-  fetch: global.fetch,
+  hfToken: process.env.HF_TOKEN,
   nodeEnv: process.env.NODE_ENV
 };
-
 test.afterEach(() => {
   if (original.url === undefined) delete process.env.ACESTEP_API_URL; else process.env.ACESTEP_API_URL = original.url;
   if (original.key === undefined) delete process.env.ACESTEP_API_KEY; else process.env.ACESTEP_API_KEY = original.key;
+  if (original.hfToken === undefined) delete process.env.HF_TOKEN; else process.env.HF_TOKEN = original.hfToken;
   if (original.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = original.nodeEnv;
   global.fetch = original.fetch;
 });
 
-test('returns clear 503 when no music provider is configured', async () => {
+test('uses the public ACE-Step Space when no custom endpoint is configured', async () => {
   delete process.env.ACESTEP_API_URL;
+  delete process.env.ACESTEP_API_KEY;
+  let calledUrl = '', sentBody = null;
+  global.fetch = async (url, options) => {
+    calledUrl = String(url);
+    sentBody = JSON.parse(options.body);
+    return { ok: true, status: 200, text: async () => JSON.stringify({ job_id: 'public-space-job', status: 'queued' }) };
+  };
   const res = responseMock();
-  await proxyGenerate(request({ prompt: 'test' }), res, 'music');
-  assert.equal(res.statusCode, 503);
-  assert.match(res.body.error, /chưa được cấu hình/i);
+  await proxyGenerate(request({ prompt: 'Vietnamese pop ballad', lyrics: 'Mưa rơi trên phố', duration: 20, style: 'piano pop' }), res, 'music');
+  assert.equal(calledUrl, DEFAULT_ACESTEP_API_URL);
+  assert.equal(sentBody.caption, 'Vietnamese pop ballad, piano pop');
+  assert.equal(sentBody.lyrics, 'Mưa rơi trên phố');
+  assert.equal(sentBody.audio_duration, 20);
+  assert.equal(sentBody.vocal_language, 'vi');
+  assert.equal(res.statusCode, 202);
+  assert.equal(res.body.job_id, 'public-space-job');
 });
 
 test('rejects empty prompt before contacting provider', async () => {
