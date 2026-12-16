@@ -199,5 +199,16 @@
     await ff.exec(['-i','input.webm','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','output.mp4']);
     const data=await ff.readFile('output.mp4');return new Blob([data.buffer],{type:'video/mp4'});
   }
+  window.SunoMVComposer = {
+    async addRemoteClip(url, name) {
+      const response = await fetch(url, { mode: 'cors' });
+      if (!response.ok) throw new Error('Không tải được clip từ provider (HTTP ' + response.status + ').');
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Provider trả file video rỗng.');
+      const file = new File([blob], name || 'ai-video-clip.mp4', { type: blob.type || 'video/mp4' });
+      await addScenes([file]);
+      return true;
+    }
+  };
   resizeCanvas();renderSceneList();
 })();
