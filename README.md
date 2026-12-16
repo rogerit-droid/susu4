@@ -134,3 +134,18 @@ These are intentionally not represented as finished features. The app reports mi
 - Giá trị được gửi tới provider dưới dạng `duration` (giây); giá trị nhập được chuẩn hóa thành số nguyên dương.
 - Việc bỏ giới hạn giao diện không có nghĩa model/provider có thể tạo nội dung dài vô hạn. Mỗi model có giới hạn độ dài, độ dài clip, quota, timeout và giới hạn tác vụ riêng. Video dài có thể cần chia thành nhiều clip rồi ghép trong MV Composer.
 - Không cấu hình hoặc gọi dịch vụ trả phí tự động. Nếu provider miễn phí không hỗ trợ thời lượng yêu cầu, ứng dụng cần hiển thị lỗi từ provider thay vì giả lập kết quả.
+
+### Tính năng AI miễn phí bổ sung (Pollinations)
+
+Thêm hai serverless function dùng [Pollinations AI](https://pollinations.ai) (không cần API key):
+
+- `POST /api/plan` — nhận `{ prompt, style?, mood?, language? }` và trả về kế hoạch bài hát: `title`, `genre`, `bpm`, `key`, `mood`, `singer`, `structure`, `lyrics`, `hook`, `imagePrompt`, `videoScenes`.
+- `GET /api/cover?prompt=...&width=...&height=...` — proxy ảnh từ Pollinations Image, trả về image/jpeg.
+
+Cách dùng trong UI:
+
+- Tab “Tạo nhạc”: sau khi nhập prompt, bấm **“Tạo kế hoạch & cover”**. App gọi `/api/plan`, điền tên bài, thể loại, viết lời vào textarea lyrics (chuyển sang chế độ “Tùy chỉnh lời”) và hiển thị ảnh cover.
+- Tab “Tạo video”: sau khi nhập prompt video, bấm **“Tạo scene từ prompt”**. App gọi `/api/plan` và sinh ảnh cho từng scene (`videoScenes`) từ `/api/cover`, hiển thị dạng lưới ảnh.
+
+Giới hạn: Pollinations free có giới hạn số lần gọi; chất lượng lyrics/ảnh phụ thuộc service. Các tính năng tạo nhạc/video thực chất (vocal AI chất lượng cao, MP3/MP4 xuất) vẫn cần provider cấu hình qua biến môi trường như tài liệu trên.
+

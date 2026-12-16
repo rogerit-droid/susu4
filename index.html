@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="styles-extra.css" />
+  <link rel="stylesheet" href="styles-ai.css" />
 </head>
 <body>
   <div class="app" id="app">
@@ -163,6 +164,15 @@
               </button>
             </div>
             <p class="disclaimer" id="musicDisclaimer">Chế độ demo: tạo bản xem trước mô phỏng. Kết nối API thật trong Cài đặt để tạo nhạc chất lượng.</p>
+            <div class="field">
+              <label>AI viết lời & tạo cover (miễn phí)</label>
+              <p class="hint" style="margin:0 0 8px">Bấm để AI (Pollinations) viết lời, đặt tên bài, chọn thể loại và tạo cover từ prompt hiện tại. Kết quả sẽ tự điền vào form.</p>
+              <button class="btn-primary" id="aiPlanBtn" style="width:100%;justify-content:center;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7l1-7Z" fill="currentColor"/></svg>
+                <span>Tạo kế hoạch & cover</span>
+              </button>
+            </div>
+            <div id="aiPlanResult" class="field" style="display:none;"></div>
           </div>
         </div>
 
@@ -254,6 +264,15 @@
               </button>
             </div>
             <p class="disclaimer">Chế độ demo: tạo bản xem trước mô phỏng. Kết nối API video trong Cài đặt để tạo video thật.</p>
+            <div class="field">
+              <label>AI tạo scene hình ảnh (miễn phí)</label>
+              <p class="hint" style="margin:0 0 8px">Bấm để AI (Pollinations) tạo kế hoạch MV và sinh ảnh cho từng scene. Ảnh sẽ hiển thị dưới đây.</p>
+              <button class="btn-primary" id="aiScenesBtn" style="width:100%;justify-content:center;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4.5 19 12 5 19.5v-15Z" fill="currentColor"/></svg>
+                <span>Tạo scene từ prompt</span>
+              </button>
+            </div>
+            <div id="aiScenesResult" class="field" style="display:none;"></div>
           </div>
         </div>
 

@@ -34,8 +34,136 @@
     libraryList: $('libraryList'), libraryEmpty: $('libraryEmpty'),
     settingsModal: $('settingsModal'), openSettingsBtn: $('openSettingsBtn'),
     closeSettingsBtn: $('closeSettingsBtn'), saveSettingsBtn: $('saveSettingsBtn'),
-    clearSettingsBtn: $('clearSettingsBtn'), toastWrap: $('toastWrap')
+    clearSettingsBtn: $('clearSettingsBtn'), toastWrap: $('toastWrap'),
+    aiPlanBtn: $('aiPlanBtn'), aiScenesBtn: $('aiScenesBtn'),
+    aiPlanResult: $('aiPlanResult'), aiScenesResult: $('aiScenesResult')
   };
+
+  // ---------- AI plan & cover (free, via /api/plan and /api/cover) ----------
+  function callAiPlan(prompt, extra) {
+    return fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ prompt: prompt || 'một bài hát cảm động, ballad, piano và strings' }, extra || {}))
+    }).then(r => r.json()).then(data => {
+      if (!data || !data.ok || !data.plan) throw new Error((data && data.error) || 'AI planner không trả về kế hoạch.');
+      return data.plan;
+    });
+  }
+
+  function fetchCoverImage(prompt, w, h) {
+    const url = '/api/cover?prompt=' + encodeURIComponent(prompt || 'album cover, music') + '&width=' + (w || 1024) + '&height=' + (h || 1024);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img.src);
+      img.onerror = () => reject(new Error('Không tạo được ảnh cover/scene: ' + prompt));
+      img.src = url;
+    });
+  }
+
+  function bindAiPlan() {
+    if (els.aiPlanBtn) els.aiPlanBtn.addEventListener('click', async () => {
+      const prompt = els.musicPrompt ? els.musicPrompt.value.trim() : '';
+      if (!prompt) { showToast('Vui lòng nhập prompt để AI viết lời.', 'error'); return; }
+      try {
+        const plan = await callAiPlan(prompt, { style: els.musicStyle ? els.musicStyle.value.trim() : 'ballad', mood: 'emotional', language: 'vi' });
+        applyMusicPlan(plan);
+      } catch (e) {
+        showToast('AI kế hoạch lỗi: ' + (e && e.message ? e.message : e), 'error');
+      }
+    });
+
+    if (els.aiScenesBtn) els.aiScenesBtn.addEventListener('click', async () => {
+      const prompt = els.videoPrompt ? els.videoPrompt.value.trim() : '';
+      if (!prompt) { showToast('Vui lòng nhập prompt mô tả video.', 'error'); return; }
+      const resultDiv = els.aiScenesResult;
+      resultDiv.style.display = 'block';
+      resultDiv.innerHTML = '<p class="hint">Đang tạo scene từ prompt...</p>';
+      try {
+        const plan = await callAiPlan(prompt, { style: 'cinematic', mood: 'emotional', language: 'vi' });
+        const scenes = plan.videoScenes || [];
+        if (!scenes.length) throw new Error('Kế hoạch không có scene.');
+        const grid = document.createElement('div');
+        grid.className = 'ai-scene-grid';
+        for (const scene of scenes) {
+          const imgWrap = document.createElement('div');
+          imgWrap.className = 'ai-scene-item';
+          const img = document.createElement('img');
+          img.alt = scene.caption || 'Scene';
+          img.loading = 'lazy';
+          img.src = '/api/cover?prompt=' + encodeURIComponent(scene.prompt || 'scene') + '&width=640&height=360';
+          img.onerror = () => { imgWrap.innerHTML = '<span class="hint">Không tạo được ảnh cho scene này.</span>'; };
+          imgWrap.appendChild(img);
+          const cap = document.createElement('div');
+          cap.className = 'ai-scene-cap';
+          cap.textContent = (scene.caption || 'Scene') + ' — ' + (scene.time || 0) + 's';
+          imgWrap.appendChild(cap);
+          grid.appendChild(imgWrap);
+        }
+        resultDiv.innerHTML = '';
+        resultDiv.appendChild(grid);
+      } catch (e) {
+        showToast('AI scenes lỗi: ' + (e && e.message ? e.message : e), 'error');
+        resultDiv.innerHTML = '<p class="hint">Không tạo được scene: ' + (e && e.message ? e.message : '') + '</p>';
+      }
+    });
+  }
+
+  function applyMusicPlan(plan) {
+    if (els.musicTitle) els.musicTitle.value = plan.title || '';
+    if (els.musicStyle) els.musicStyle.value = plan.genre || '';
+    // switch to custom lyrics mode
+    const customSeg = qa('.seg', els.musicModeSeg).find(s => s.dataset.mode === 'custom');
+    if (customSeg) {
+      qa('.seg', els.musicModeSeg).forEach(s => s.classList.remove('active'));
+      customSeg.classList.add('active');
+      syncSegMode('custom');
+    }
+    // fill lyrics
+    if (plan.lyrics && plan.lyrics.length) {
+      let text = '';
+      for (const sec of plan.lyrics) {
+        text += '[' + (sec.section || 'Verse') + ']\n' + (sec.lines || []).join('\n') + '\n\n';
+      }
+      if (els.musicLyrics) els.musicLyrics.value = text;
+    }
+    // show plan result
+    const div = els.aiPlanResult;
+    div.style.display = 'block';
+    div.innerHTML = '';
+    const wrap = document.createElement('div');
+    const grid = document.createElement('div');
+    grid.className = 'ai-plan-grid';
+    // cover
+    const coverWrap = document.createElement('div');
+    coverWrap.className = 'ai-plan-cover';
+    const img = document.createElement('img');
+    img.alt = 'Cover';
+    img.src = '/api/cover?prompt=' + encodeURIComponent(plan.imagePrompt || 'album cover') + '&width=256&height=256';
+    img.onerror = () => { coverWrap.innerHTML = '<span class="hint">Không tạo được ảnh cover.</span>'; };
+    coverWrap.appendChild(img);
+    grid.appendChild(coverWrap);
+    // meta
+    const meta = document.createElement('div');
+    meta.className = 'ai-plan-meta';
+    const rows = [
+      ['Tên', plan.title],
+      ['Thể loại', plan.genre],
+      ['BPM', plan.bpm],
+      ['Key', plan.key],
+      ['Tâm trạng', plan.mood],
+      ['Ca sĩ', plan.singer]
+    ];
+    let h = '<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;">';
+    for (const [k, v] of rows) {
+      h += '<span style="color:#8e8ea2;">' + k + ':</span><span>' + (v !== undefined && v !== null ? v : '—') + '</span>';
+    }
+    h += '</div>';
+    meta.innerHTML = h;
+    grid.appendChild(meta);
+    wrap.appendChild(grid);
+    div.appendChild(wrap);
+  }
 
   function init() {
     bindTabs();
@@ -43,6 +171,7 @@
     bindVideoForm();
     bindSettings();
     bindLibraryFilters();
+    bindAiPlan();
     hydrateSettingsUI();
     updateModePill();
     refreshBackendStatus(false);
