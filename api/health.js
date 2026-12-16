@@ -14,7 +14,6 @@ module.exports = async (req, res) => {
       const headers = {};
       const token = process.env.HF_TOKEN;
       if (token) {
-        headers.Authorization = 'Bearer ' + token;
         headers['X-HF-Authorization'] = 'Bearer ' + token;
       }
       const response = await fetch(base.origin + '/gradio_api/openapi.json', {
