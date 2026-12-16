@@ -111,12 +111,12 @@ function parseSse(raw) {
 }
 function findAudio(value, baseUrl) {
   const base = new URL(baseUrl);
-  const audioMime = mime => /^audio\\//i.test(String(mime || ''));
-  const audioExtension = name => /\\.(mp3|wav|flac|ogg|opus)(?:[?#]|$)/i.test(String(name || ''));
+  const audioMime = mime => /^audio\//i.test(String(mime || ''));
+  const audioExtension = name => /\.(mp3|wav|flac|ogg|opus)(?:[?#]|$)/i.test(String(name || ''));
   const audioPath = (candidate, mime, filename) => {
     if (typeof candidate !== 'string' || !candidate.trim()) return null;
     const path = candidate.trim();
-    if (/^data:audio\\//i.test(path)) return null; // Storage uploader requires a same-Space URL.
+    if (/^data:audio\//i.test(path)) return null;
     if (/^https:\/\//i.test(path)) {
       try {
         const parsed = new URL(path);
@@ -130,7 +130,7 @@ function findAudio(value, baseUrl) {
         return audioMime(mime) || audioExtension(path) || audioExtension(filename)
           ? new URL(path, base).toString() : null;
       }
-      if (audioExtension(path) || path.startsWith('/tmp/') && (audioMime(mime) || audioExtension(filename))) {
+      if (audioExtension(path) || (path.startsWith('/tmp/') && (audioMime(mime) || audioExtension(filename)))) {
         return new URL('/gradio_api/file=' + encodeURIComponent(path), base).toString();
       }
     }
