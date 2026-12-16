@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suno Like Studio V2 — AI Music & MV Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles-extra.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M8 12c1.2-2.2 2.5-3.3 4-3.3s2.8 1.1 4 3.3c-1.2 2.2-2.5 3.3-4 3.3s-2.8-1.1-4-3.3Z" fill="currentColor" opacity=".9"/>
+            <circle cx="12" cy="12" r="1.5" fill="#0f0f14"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Suno Like Studio</div>
+          <div class="brand-tag">AI MUSIC · VIDEO · MV STUDIO</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-tab="music">
+          <span class="nav-icon">♪</span>
+          <span>Tạo nhạc</span>
+        </button>
+        <button class="nav-item" data-tab="video">
+          <span class="nav-icon">▣</span>
+          <span>Tạo video</span>
+        </button>
+        <button class="nav-item" data-tab="composer"><span class="nav-icon">▤</span><span>MV Editor</span></button>
+        <button class="nav-item" data-tab="library">
+          <span class="nav-icon">◫</span>
+          <span>Thư viện</span>
+          <span class="nav-badge" id="libraryCount">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-label">MẸO NHANH</div>
+        <ul class="tips">
+          <li>Mô tả rõ thể loại, tâm trạng, nhịp độ.</li>
+          <li>Thêm nhạc cụ: "piano, synth pad, 808".</li>
+          <li>Với video, nêu bối cảnh, chuyển động, ánh sáng.</li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="ghost-btn" id="openSettingsBtn" title="Cấu hình API">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.6"/><path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.5-2.6-2.5 1a7 7 0 0 0-1.7-1l-.4-2.6h-3l-.4 2.6c-.6.2-1.2.6-1.7 1l-2.5-1-1.5 2.6L5.1 11a7 7 0 0 0 0 2l-2.1 1.6 1.5 2.6 2.5-1c.5.4 1.1.8 1.7 1l.4 2.6h3l.4-2.6c.6-.2 1.2-.6 1.7-1l2.5 1 1.5-2.6L18.9 13c.1-.3.1-.7.1-1Z" stroke="currentColor" stroke-width="1.2" opacity=".7"/></svg>
+          <span>Cài đặt API</span>
+        </button>
+        <div class="mode-pill" id="modePill">Chế độ: Demo</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="pageTitle">Tạo nhạc từ prompt</h1>
+          <p class="page-sub" id="pageSub">Dán ý tưởng hoặc lời bài hát, chọn phong cách và bấm tạo.</p>
+        </div>
+        <div class="topbar-right">
+          <label class="language-picker" for="languageSelect"><span class="sr-only">Language</span><select id="languageSelect" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="zh">中文</option></select></label>
+          <div class="credits">
+            <span class="credits-dot"></span>
+            <span id="creditsText">Sẵn sàng</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MUSIC TAB -->
+      <section class="workspace" id="tab-music">
+        <div class="composer">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Ý tưởng bài hát</h2>
+              <div class="segmented" id="musicModeSeg">
+                <button class="seg active" data-mode="simple">Đơn giản</button>
+                <button class="seg" data-mode="custom">Tùy chỉnh lời</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="musicPrompt">Prompt / Mô tả <span class="req">*</span> <span class="muted">· Không giới hạn độ dài</span></label>
+              <textarea id="musicPrompt" rows="5" placeholder="Ví dụ: Một bản pop ballad tiếng Việt, giai điệu buồn nhẹ, piano và guitar acoustic, giọng nữ ấm áp, tempo 80bpm, phù hợp nghe đêm mưa..."></textarea>
+              <div class="field-meta">
+                <span class="hint">Mô tả thể loại, cảm xúc, nhạc cụ, giọng hát.</span>
+                <span class="counter" id="promptCount">0 ký tự</span>
+              </div>
+            </div>
+
+            <div class="field custom-only" id="lyricsField">
+              <label for="musicLyrics">Lời bài hát (Lyrics) <span class="muted">· Không giới hạn độ dài</span></label>
+              <textarea id="musicLyrics" rows="8" placeholder="[Verse 1]&#10;Đêm nay mưa rơi trên phố vắng...&#10;&#10;[Chorus]&#10;Anh nhớ em..."></textarea>
+              <div class="field-meta">
+                <span class="hint">Dùng [Verse], [Chorus], [Bridge] để phân đoạn.</span>
+                <span class="counter" id="lyricsCount">0 ký tự</span>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="musicTitle">Tên bài (tùy chọn)</label>
+                <input id="musicTitle" type="text" placeholder="Ví dụ: Đêm Mưa Nhớ Em" />
+              </div>
+              <div class="field">
+                <label for="musicStyle">Phong cách / Style / Tags <span class="muted">· Không giới hạn độ dài</span></label>
+                <textarea id="musicStyle" rows="2" placeholder="Nhập phong cách không giới hạn: pop ballad, cinematic orchestral, Vietnamese emotional vocal, piano, acoustic guitar..."></textarea>
+              </div>
+            </div>
+
+            <div class="chips-row" id="styleChips">
+              <button class="chip" data-chip="pop">Pop</button>
+              <button class="chip" data-chip="lofi">Lofi</button>
+              <button class="chip" data-chip="edm">EDM</button>
+              <button class="chip" data-chip="ballad">Ballad</button>
+              <button class="chip" data-chip="hiphop">Hip-hop</button>
+              <button class="chip" data-chip="acoustic">Acoustic</button>
+              <button class="chip" data-chip="cinematic">Cinematic</button>
+              <button class="chip" data-chip="rock">Rock</button>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="musicDuration">Thời lượng nhạc (giây)</label>
+                <input id="musicDuration" type="number" min="1" step="1" value="180" inputmode="numeric" placeholder="Ví dụ: 240" />
+                <small class="muted">Không giới hạn ở giao diện. Thời lượng thực tế tùy model/provider.</small>
+              </div>
+              <div class="field">
+                <label for="musicVocal">Giọng hát</label>
+                <select id="musicVocal">
+                  <option value="female" selected>Nữ</option>
+                  <option value="male">Nam</option>
+                  <option value="duet">Song ca</option>
+                  <option value="instrumental">Không lời (Instrumental)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="musicTempo">Năng lượng / Tempo</label>
+                <span class="value-pill" id="tempoValue">Vừa</span>
+              </div>
+              <input id="musicTempo" type="range" min="1" max="5" value="3" />
+              <div class="range-marks"><span>Chậm</span><span>Nhanh</span></div>
+            </div>
+
+            <div class="actions">
+              <button class="btn-secondary" id="musicClearBtn">Xóa</button>
+              <button class="btn-primary" id="musicGenerateBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3 4 14h7l-1 7 9-11h-7l1-7Z" fill="currentColor"/></svg>
+                <span>Tạo nhạc</span>
+              </button>
+            </div>
+            <p class="disclaimer" id="musicDisclaimer">Chế độ demo: tạo bản xem trước mô phỏng. Kết nối API thật trong Cài đặt để tạo nhạc chất lượng.</p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Kết quả</h2>
+              <div class="panel-header-right">
+                <span class="muted" id="musicResultMeta">0 bản nhạc</span>
+              </div>
+            </div>
+            <div class="track-list" id="musicList">
+              <div class="empty-state" id="musicEmpty">
+                <div class="empty-icon">♪</div>
+                <div class="empty-title">Chưa có bản nhạc nào</div>
+                <div class="empty-text">Nhập prompt bên trái và bấm <strong>Tạo nhạc</strong> để bắt đầu.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIDEO TAB -->
+      <section class="workspace hidden" id="tab-video">
+        <div class="composer">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Ý tưởng video</h2>
+              <span class="badge-soft">Prompt to Video</span>
+            </div>
+
+            <div class="field">
+              <label for="videoPrompt">Prompt mô tả video <span class="req">*</span></label>
+              <textarea id="videoPrompt" rows="6" placeholder="Ví dụ: Cảnh thành phố về đêm dưới mưa, ánh đèn neon phản chiếu trên mặt đường, camera dolly chậm, phong cách điện ảnh, màu tím xanh..."></textarea>
+              <div class="field-meta">
+                <span class="hint">Mô tả chủ thể, bối cảnh, chuyển động camera, ánh sáng, phong cách.</span>
+                <span class="counter" id="videoPromptCount">0/1000</span>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="videoStyle">Phong cách</label>
+                <select id="videoStyle">
+                  <option value="cinematic" selected>Điện ảnh (Cinematic)</option>
+                  <option value="anime">Anime</option>
+                  <option value="realistic">Chân thực</option>
+                  <option value="3d">3D Animation</option>
+                  <option value="music-video">Music Video</option>
+                  <option value="abstract">Trừu tượng</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="videoRatio">Tỉ lệ khung hình</label>
+                <select id="videoRatio">
+                  <option value="16:9" selected>16:9 (Ngang)</option>
+                  <option value="9:16">9:16 (Dọc)</option>
+                  <option value="1:1">1:1 (Vuông)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="videoDuration">Thời lượng video (giây)</label>
+                <input id="videoDuration" type="number" min="1" step="1" value="30" inputmode="numeric" placeholder="Ví dụ: 60" />
+                <small class="muted">Không giới hạn ở giao diện. Provider có thể giới hạn thời lượng mỗi clip.</small>
+              </div>
+              <div class="field">
+                <label for="videoMotion">Mức chuyển động</label>
+                <select id="videoMotion">
+                  <option value="low">Thấp</option>
+                  <option value="medium" selected>Vừa</option>
+                  <option value="high">Cao</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="videoNegative">Loại trừ (tùy chọn)</label>
+              <input id="videoNegative" type="text" placeholder="Ví dụ: mờ, méo hình, watermark, chữ" />
+            </div>
+
+            <div class="actions">
+              <button class="btn-secondary" id="videoClearBtn">Xóa</button>
+              <button class="btn-primary" id="videoGenerateBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4.5 19 12 5 19.5v-15Z" fill="currentColor"/></svg>
+                <span>Tạo video</span>
+              </button>
+            </div>
+            <p class="disclaimer">Chế độ demo: tạo bản xem trước mô phỏng. Kết nối API video trong Cài đặt để tạo video thật.</p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Kết quả video</h2>
+              <div class="panel-header-right">
+                <span class="muted" id="videoResultMeta">0 video</span>
+              </div>
+            </div>
+            <div class="video-list" id="videoList">
+              <div class="empty-state" id="videoEmpty">
+                <div class="empty-icon">▣</div>
+                <div class="empty-title">Chưa có video nào</div>
+                <div class="empty-text">Nhập prompt và bấm <strong>Tạo video</strong> để bắt đầu.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- MV COMPOSER -->
+      <section class="workspace hidden" id="tab-composer">
+        <div class="composer">
+          <div class="panel">
+            <div class="panel-header"><h2>MV Composer · 1080p</h2><span class="badge-soft">Local rendering</span></div>
+            <p class="settings-note">Tạo MV từ file nhạc và hình ảnh của bạn ngay trên trình duyệt. Chế độ này không gọi API AI và không phát sinh phí. Video AI chuyển động sẽ được bổ sung khi có provider miễn phí khả dụng.</p>
+            <div class="field"><label for="mvAudio">File nhạc (MP3 / WAV)</label><input id="mvAudio" type="file" accept="audio/*"></div>
+            <div class="field"><label for="mvImages">Hình ảnh phân cảnh (chọn nhiều ảnh)</label><input id="mvImages" type="file" accept="image/*" multiple></div>
+            <div class="field-row">
+              <div class="field"><label for="mvRatio">Tỉ lệ khung hình</label><select id="mvRatio"><option value="16:9">YouTube 16:9</option><option value="9:16">Shorts 9:16</option><option value="1:1">Vuông 1:1</option></select></div>
+              <div class="field"><label for="mvQuality">Độ phân giải</label><select id="mvQuality"><option value="1080" selected>1080p</option><option value="720">720p</option></select></div>
+            </div>
+            <div class="field"><label for="mvTitle">Tiêu đề hiển thị (tùy chọn)</label><input id="mvTitle" type="text" maxlength="100" placeholder="Tên bài hát"></div>
+            <div class="field"><label for="mvLyrics">Lời bài hát / phụ đề (tùy chọn)</label><textarea id="mvLyrics" rows="4" placeholder="Dán lời bài hát để hiển thị trong MV..."></textarea></div>
+            <div class="actions"><button class="btn-secondary" id="mvPreviewBtn">Xem trước</button><button class="btn-primary" id="mvRenderBtn">Tạo MV</button></div>
+            <p class="disclaimer" id="mvStatus">Chọn một file nhạc và ít nhất một hình ảnh để bắt đầu. MP4 sẽ được tạo bằng FFmpeg.wasm nếu trình duyệt hỗ trợ; WebM là định dạng dự phòng.</p>
+          </div>
+        </div>
+        <div class="results"><div class="panel"><div class="panel-header"><h2>Preview MV</h2><span class="muted">1920 × 1080</span></div><div class="mv-preview-wrap"><canvas id="mvCanvas" width="1920" height="1080"></canvas></div><div class="field"><a id="mvDownload" class="download-link hidden" download> Tải video đã render </a></div></div></div>
+      </section>
+
+      <!-- LIBRARY TAB -->
+      <section class="workspace hidden" id="tab-library">
+        <div class="library-layout">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Thư viện của bạn</h2>
+              <div class="panel-header-right">
+                <div class="filter-tabs">
+                  <button class="filter-tab active" data-filter="all">Tất cả</button>
+                  <button class="filter-tab" data-filter="music">Nhạc</button>
+                  <button class="filter-tab" data-filter="video">Video</button>
+                </div>
+              </div>
+            </div>
+            <div class="library-list" id="libraryList">
+              <div class="empty-state" id="libraryEmpty">
+                <div class="empty-icon">◫</div>
+                <div class="empty-title">Thư viện trống</div>
+                <div class="empty-text">Các bản nhạc và video bạn tạo sẽ xuất hiện ở đây.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3>Cài đặt API</h3>
+          <p>V2 sử dụng cấu hình provider ở phía máy chủ. Không nhập API Key tại trình duyệt.</p>
+        </div>
+        <button class="icon-btn" id="closeSettingsBtn" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-group">
+          <h4>Nhạc (Music Generation)</h4>
+          <p class="settings-note">ACE-Step adapter được cấu hình bằng ACESTEP_API_URL và ACESTEP_API_KEY trong Vercel. Không có API miễn phí mặc định; không cấu hình thì chức năng báo chưa sẵn sàng.</p>
+          <div class="field"><label>Backend endpoint</label><input type="text" value="/api/music/generate" disabled></div>
+          <div class="field"><label>API Key</label><input type="password" value="••••••••••••" disabled></div>
+        </div>
+        <div class="settings-divider"></div>
+        <div class="settings-group">
+          <h4>Video (Video Generation)</h4>
+          <p class="settings-note">Wan adapter được cấu hình bằng WAN_API_URL và WAN_API_KEY phía máy chủ. Không có dịch vụ video AI miễn phí ổn định được bật mặc định.</p>
+          <div class="field"><label>Backend endpoint</label><input type="text" value="/api/video/generate" disabled></div>
+          <div class="field"><label>API Key</label><input type="password" value="••••••••••••" disabled></div>
+        </div>
+        <div class="settings-note-box">
+          <strong>Bảo mật:</strong> API Key chỉ được lưu trong Vercel Environment Variables. Không đặt khóa bí mật trong mã nguồn hoặc localStorage.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="clearSettingsBtn">Xóa cấu hình</button>
+        <button class="btn-primary" id="saveSettingsBtn">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="account.js"></script>
+  <script src="app.js"></script>
+  <script src="composer.js"></script>
+  <script src="i18n.js"></script>
+</body>
+</html>
