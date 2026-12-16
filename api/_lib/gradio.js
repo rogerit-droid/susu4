@@ -145,12 +145,13 @@ function findAudio(value, baseUrl) {
   } else if (value && typeof value === 'object') {
     const mime = value.mime_type || value.mimeType || value.content_type || value.contentType;
     const filename = value.orig_name || value.name || value.filename || value.file_name || '';
-    const candidates = [value.url, value.path, value.value, value.file, value.audio, value.video, value.name];
+    const candidates = [value.url, value.path, value.value, value.file, value.audio, value.video];
     for (const candidate of candidates) {
       const found = audioPath(candidate, mime, filename);
       if (found) return found;
     }
     for (const child of Object.values(value)) {
+      if (!child || typeof child !== 'object') continue;
       const found = findAudio(child, baseUrl);
       if (found) return found;
     }
