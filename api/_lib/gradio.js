@@ -110,25 +110,42 @@ function parseSse(raw) {
   return events;
 }
 function findAudio(value, baseUrl) {
+  const audioPath = candidate => {
+    if (typeof candidate !== 'string' || !candidate.trim()) return null;
+    const path = candidate.trim();
+    if (/^https:\/\//i.test(path)) {
+      try {
+        const parsed = new URL(path);
+        return /\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(parsed.pathname) ? parsed.toString() : null;
+      } catch { return null; }
+    }
+    if (/^data:audio\//i.test(path)) return path;
+    // Gradio Audio outputs may be returned as a bare /tmp path, a file URL,
+    // or a FileData.value string rather than FileData.path.
+    if (/\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(path) || path.startsWith('/tmp/')) {
+      if (path.startsWith('/gradio_api/file=') || path.startsWith('/file=')) return new URL(path, baseUrl).toString();
+      if (path.startsWith('/')) return new URL('/gradio_api/file=' + encodeURIComponent(path), baseUrl).toString();
+    }
+    return null;
+  };
   if (Array.isArray(value)) {
     for (const item of value) {
       const found = findAudio(item, baseUrl);
       if (found) return found;
     }
   } else if (value && typeof value === 'object') {
-    const path = value.url || value.path || value.name;
-    const mime = String(value.mime_type || value.mimeType || '').toLowerCase();
-    if (typeof path === 'string' && (mime.includes('audio') || /\.(mp3|wav|flac|ogg)(\?|$)/i.test(path) || path.startsWith('/tmp/'))) {
-      if (/^https:\/\//i.test(path)) return path;
-      if (path.startsWith('/gradio_api/file=') || path.startsWith('/file=')) return new URL(path, baseUrl).toString();
-      return new URL('/gradio_api/file=' + encodeURIComponent(path), baseUrl).toString();
+    const mime = String(value.mime_type || value.mimeType || value.content_type || '').toLowerCase();
+    const candidates = [value.url, value.path, value.name, value.value, value.file, value.audio, value.video];
+    for (const candidate of candidates) {
+      const found = audioPath(candidate);
+      if (found && (mime.includes('audio') || /\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(String(candidate)) || String(candidate).startsWith('/tmp/'))) return found;
     }
     for (const child of Object.values(value)) {
       const found = findAudio(child, baseUrl);
       if (found) return found;
     }
-  } else if (typeof value === 'string' && /^https:\/\//i.test(value) && /\.(mp3|wav|flac|ogg)(\?|$)/i.test(value)) {
-    return value;
+  } else if (typeof value === 'string') {
+    return audioPath(value);
   }
   return null;
 }
