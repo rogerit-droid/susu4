@@ -30,7 +30,7 @@ function validateAudioUrl(value) {
 function safeFilename(value) {
   const base = String(value || 'suno-like-studio-track')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 70) || 'suno-like-studio-track';
@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
     }
 
     const type = upstream.headers.get('content-type') || 'audio/mpeg';
-    if (!/^audio\\/|^application\\/octet-stream/i.test(type)) {
+    if (!/^audio\//i.test(type) && !/^application\/octet-stream/i.test(type)) {
       return res.status(502).json({ error: 'Provider không trả về dữ liệu audio.' });
     }
     const declared = Number(upstream.headers.get('content-length') || 0);
