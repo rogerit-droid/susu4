@@ -59,7 +59,7 @@ test('ACE-Step native async jobs use documented job path and audio result fields
   assert.ok(provider.includes('/v1/jobs/{job_id}'));
   assert.ok(provider.includes('first_audio_path'));
   assert.ok(provider.includes('audio_paths?.[0]'));
-  assert.ok(provider.includes("url.startsWith('/v1/audio?'"));
+  assert.ok(provider.includes("v.startsWith('/v1/audio?'"));
 });
 test('music prompt is translated to ACE-Step without requiring a third-party adapter', () => {
   const provider = read('api/_lib/provider.js');
