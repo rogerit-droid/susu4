@@ -88,6 +88,25 @@ test('finds a Gradio audio file and converts its local path to a Space file URL'
   assert.equal(url, SPACE + '/gradio_api/file=%2Ftmp%2Fgradio%2Fsong.mp3');
 });
 
+test('finds Gradio audio URLs without filename extensions when MIME type identifies audio', () => {
+  const url = findAudio({
+    url: 'https://ace-music-ace-step-v1-5.hf.space/gradio_api/file=abc123',
+    mime_type: 'audio/mpeg',
+    orig_name: 'generated-song.mp3'
+  }, SPACE);
+  assert.equal(url, 'https://ace-music-ace-step-v1-5.hf.space/gradio_api/file=abc123');
+  assert.equal(findAudio({
+    url: 'https://attacker.example/file.mp3',
+    mime_type: 'audio/mpeg',
+    orig_name: 'generated-song.mp3'
+  }, SPACE), null);
+  assert.equal(findAudio({
+    path: '/gradio_api/file=opaque-id',
+    mime_type: 'audio/mpeg',
+    orig_name: 'generated-song.mp3'
+  }, SPACE), SPACE + '/gradio_api/file=opaque-id');
+});
+
 test('finds audio paths returned as Gradio FileData value strings', () => {
   const url = findAudio({ value: '/tmp/gradio/generated-track.mp3', orig_name: 'generated-track.mp3' }, SPACE);
   assert.equal(url, SPACE + '/gradio_api/file=%2Ftmp%2Fgradio%2Fgenerated-track.mp3');
