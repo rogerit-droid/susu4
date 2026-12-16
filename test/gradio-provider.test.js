@@ -127,7 +127,7 @@ test('submits to the private Gradio endpoint with the HF token only in server-si
   assert.equal(res.statusCode,202);
   assert.equal(res.body.job_id,'signed:evt-abc-123');
   assert.equal(calls[0].url,'https://private-ace-step.hf.space/gradio_api/call/generate');
-  assert.equal(calls[0].options.headers.Authorization,'Bearer hf_server_side_test_token');
+  assert.equal(calls[0].options.headers.Authorization,undefined);
   assert.equal(calls[0].options.headers['X-HF-Authorization'],'Bearer hf_server_side_test_token');
   const submitted=JSON.parse(calls[0].options.body);
   assert.deepEqual(submitted.data,[
@@ -168,7 +168,8 @@ test('polls Gradio SSE, resolves the MP3 URL, and lets the API sign the media li
   );
 
   assert.equal(captured.url,'https://private-ace-step.hf.space/gradio_api/call/generate/evt-1');
-  assert.equal(captured.options.headers.Authorization,'Bearer hf_preview_read_token');
+  assert.equal(captured.options.headers.Authorization,undefined);
+  assert.equal(captured.options.headers['X-HF-Authorization'],'Bearer hf_preview_read_token');
   assert.equal(res.statusCode,200);
   assert.equal(res.body.status,'completed');
   assert.match(res.body.url,/^\/api\/music\/download\?/);
