@@ -239,8 +239,10 @@ test('polls the signed Gradio event ID passed through options and stores returne
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.status, 'completed');
     assert.match(res.body.url, /^https:\/\/preview-project\.supabase\.co\/storage\/v1\/object\/sign/);
+    assert.equal(res.body.storage_path, 'user-123/job-123.mp3');
     assert.ok(calls[0].url.endsWith('/gradio_api/call/generate_music/event-from-options'));
     assert.equal(calls[1].options.headers['X-HF-Authorization'], 'Bearer server-only-preview-token');
+    assert.ok(calls.some(call => call.url.includes('/storage/v1/object/preview-audio/user-123/job-123.mp3')));
   } finally {
     global.fetch = oldFetch;
     for (const [key, value] of Object.entries(oldEnv)) {
