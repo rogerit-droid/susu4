@@ -1,85 +1,57 @@
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-
   let spaceUrl = null;
   try {
     const parsed = new URL(process.env.ACESTEP_API_URL || '');
     const host = parsed.hostname.toLowerCase();
-    const valid = parsed.protocol === 'https:' && host.endsWith('.hf.space') &&
-      host !== 'hf.space' && !parsed.username && !parsed.password && !parsed.port &&
+    const valid = parsed.protocol === 'https:' && host.endsWith('.hf.space') && host !== 'hf.space' &&
+      !parsed.username && !parsed.password && !parsed.port &&
       (parsed.pathname === '/' || parsed.pathname === '') && !parsed.search && !parsed.hash;
     if (valid) spaceUrl = parsed.origin;
   } catch {}
-
-  const hfTokenConfigured = Boolean(process.env.HF_TOKEN);
-  const musicConfigured = Boolean(spaceUrl && hfTokenConfigured);
-  const videoConfigured = Boolean(process.env.WAN_API_URL);
-  const videoStatusConfigured = Boolean(process.env.WAN_STATUS_URL);
-  let spaceReachable = null;
-  let restApiAvailable = null;
-  let modelsAvailable = null;
-
-  if (musicConfigured) {
-    const headers = {
-      Accept: 'application/json',
-      Authorization: 'Bearer ' + process.env.HF_TOKEN,
-      'X-HF-Authorization': 'Bearer ' + process.env.HF_TOKEN
-    };
+  const configured = Boolean(spaceUrl && process.env.HF_TOKEN);
+  let spaceReachable = null, gradioApiAvailable = null, endpointCount = 0, diagnostic = null;
+  if (configured) {
     try {
-      const health = await fetch(spaceUrl + '/health', {
-        headers, signal: AbortSignal.timeout(5000), cache: 'no-store'
+      const headers = {
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + process.env.HF_TOKEN,
+        'X-HF-Authorization': 'Bearer ' + process.env.HF_TOKEN
+      };
+      const response = await fetch(spaceUrl + '/gradio_api/info', {
+        headers, signal: AbortSignal.timeout(8000), cache: 'no-store'
       });
-      spaceReachable = health.ok;
-      if (health.ok) {
-        const models = await fetch(spaceUrl + '/v1/models', {
-          headers, signal: AbortSignal.timeout(7000), cache: 'no-store'
-        });
-        if (models.ok) {
-          const data = await models.json();
-          modelsAvailable = Array.isArray(data.models) && data.models.length > 0;
-          restApiAvailable = modelsAvailable;
-        } else {
-          restApiAvailable = false;
-          modelsAvailable = false;
-        }
+      spaceReachable = response.ok;
+      if (response.ok) {
+        const info = await response.json();
+        endpointCount = info && info.named_endpoints ? Object.keys(info.named_endpoints).length : 0;
+        gradioApiAvailable = endpointCount > 0;
       } else {
-        restApiAvailable = false;
-        modelsAvailable = false;
+        diagnostic = 'Gradio info HTTP ' + response.status;
+        gradioApiAvailable = false;
       }
-    } catch {
+    } catch (error) {
       spaceReachable = false;
-      restApiAvailable = false;
-      modelsAvailable = false;
+      gradioApiAvailable = false;
+      diagnostic = error && error.name === 'AbortError' ? 'Gradio info timeout' : 'Không kết nối được Gradio Space';
     }
   }
-
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
     ok: true,
     app: 'Suno Like Studio V2',
-    mode: 'free-first',
-    musicConfigured,
-    videoConfigured,
-    musicStatusConfigured: musicConfigured,
-    videoStatusConfigured,
-    musicProtocol: musicConfigured ? 'rest' : 'not-configured',
+    musicConfigured: configured,
+    musicProtocol: configured ? 'gradio' : 'not-configured',
     spaceReachable,
-    restApiAvailable,
-    modelsAvailable,
-    music: !musicConfigured
-      ? (!spaceUrl ? 'invalid-or-missing-hf-space-url' : 'missing-hf-token')
-      : (restApiAvailable ? 'ace-step-rest-api-ready' : 'ace-step-rest-api-not-ready'),
-    video: videoConfigured
-      ? (videoStatusConfigured ? 'ready-for-async-or-sync' : 'sync-or-async-status-not-configured')
-      : 'not-configured',
-    message: !musicConfigured
-      ? (!spaceUrl
-        ? 'ACESTEP_API_URL phải là URL gốc HTTPS dạng https://<owner>-<space>.hf.space.'
-        : 'Thiếu HF_TOKEN trong môi trường máy chủ Vercel.')
-      : (spaceReachable === false
-        ? 'Không truy cập được ACE-Step Space. Kiểm tra Space đang Running, quyền truy cập và HF_TOKEN.'
-        : (restApiAvailable
-          ? 'Đã kết nối ACE-Step REST API và đọc được danh sách model. Cần chạy thử một job để xác minh MP3.'
-          : 'Space truy cập được nhưng REST API hoặc danh sách model chưa sẵn sàng; kiểm tra API/model trên Space.'))
+    gradioApiAvailable,
+    gradioEndpointCount: endpointCount,
+    diagnostic,
+    music: !configured ? 'missing-space-url-or-hf-token' :
+      (gradioApiAvailable ? 'gradio-api-ready' : 'gradio-space-not-ready'),
+    message: !configured
+      ? 'Kiểm tra ACESTEP_API_URL và HF_TOKEN trong Vercel Production.'
+      : (gradioApiAvailable
+        ? 'Đã kết nối Gradio API của ACE-Step Space. Cần chạy thử một job để xác minh MP3.'
+        : 'Không đọc được Gradio API info. Kiểm tra Space đang Running, quyền truy cập và HF_TOKEN.')
   });
 };
