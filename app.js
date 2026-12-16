@@ -405,6 +405,8 @@
     return submitProviderJob('video', { prompt: video.prompt, style: video.style, aspect_ratio: video.ratio, duration: video.duration, motion: video.motion, negative_prompt: video.negative });
   }
   async function submitProviderJob(kind, payload) {
+    // account.js initializes Supabase asynchronously; wait so the first generation request carries the user's access token.
+    if (window.__accountReady) await window.__accountReady.catch(() => {});
     const response = await fetch(`/api/${kind}/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const data = await safeJson(response);
     if (!response.ok && response.status !== 202) throw new Error(extractError(data, response.status));
