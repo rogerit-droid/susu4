@@ -356,4 +356,4 @@ async function proxyGradioStatus(req, res, options) {
   }
 }
 
-module.exports = { proxyGradioGenerate, proxyGradioStatus, validateBaseUrl, chooseEndpoint, buildArguments, parseSse, findAudio };
+module.exports = { proxyGradioGenerate, proxyGradioStatus, validateBaseUrl, chooseEndpoint, buildArguments, parseSse, findAudio, downloadAndStoreAudio };
