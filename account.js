@@ -17,7 +17,7 @@
     if (typeof url === 'string' && /^\/api\/(account|music|video|jobs)/.test(url)) {
       const { data } = await sb.auth.getSession();
       if (data.session) opts = { ...opts, headers: { ...opts.headers, Authorization: `Bearer ${data.session.access_token}` } };
-      if (url === '/api/music/generate') opts.body = JSON.stringify({ ...JSON.parse(opts.body), tier });
+      if (/^\\/api\\/(music|video)\\/generate$/.test(url)) opts.body = JSON.stringify({ ...JSON.parse(opts.body), tier });
     }
     return nativeFetch(url, opts);
   };
