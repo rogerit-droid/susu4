@@ -7,6 +7,8 @@ sdk: gradio
 sdk_version: 6.2.0
 python_version: 3.12
 app_file: app.py
+short_description: Private Vietnamese music API using ACE-Step 1.5
+startup_duration_timeout: 30m
 license: mit
 ---
 
@@ -25,7 +27,7 @@ On Windows, run deploy-space.ps1 from this folder after signing in with the Hugg
 
 The script creates a private Gradio Space, uploads the pinned ACE-Step source, and requests ZeroGPU hardware (zero-a10g). It never stores your HF token in this repository.
 
-ZeroGPU is a shared quota service. A successful Space build does not guarantee an available GPU slot or unlimited generations. If the account cannot request ZeroGPU, the script stops; it does not silently select paid hardware.
+ZeroGPU is a shared quota service, not an unlimited free GPU. Current Hugging Face documentation states that an eligible Free personal account (verified email, account in good standing, older than 30 days) can host up to two ZeroGPU Spaces and receives 5 minutes of GPU quota per 24-hour window. PRO receives 40 minutes; prepaid credits may be billed after included quota is exhausted. To keep this project no-cost, use a Free personal Hugging Face account, do not buy or attach prepaid credits, and stop testing when the daily quota is exhausted. If the account cannot request ZeroGPU, the script stops; it does not silently choose paid hardware. See https://huggingface.co/docs/hub/spaces-zerogpu.
 
 ## Connect Vercel Preview
 
@@ -40,7 +42,7 @@ Use a read-only token that can access the private Space. Store it only in Vercel
 ## Model/runtime
 
 - ACE-Step model: acestep-v15-turbo
-- 5Hz LM: disabled for the first free-quota test
+- 5Hz LM: disabled to keep initial inference simpler and reduce GPU usage
 - Audio format: MP3
 - Default language: vi
 - Single generation queue worker
