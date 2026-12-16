@@ -3,7 +3,8 @@ const { DEFAULT_ACESTEP_API_URL } = require('../_lib/provider');
 
 function allowedOrigins() {
   const values = [
-    process.env.ACESTEP_API_URL || DEFAULT_ACESTEP_API_URL,
+    process.env.ACESTEP_API_URL,
+    process.env.ACESTEP_ALLOW_PUBLIC_SPACE === 'true' ? DEFAULT_ACESTEP_API_URL : undefined,
     process.env.ACESTEP_PREMIUM_API_URL
   ].filter(Boolean);
   return new Set(values.map(value => {
