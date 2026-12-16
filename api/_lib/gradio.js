@@ -1,22 +1,297 @@
 const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
-function send(res, status, body) { return res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(body)); }
-function authHeaders(token, extra = {}) { const h = { Accept: 'application/json', ...extra }; if (token) { h.Authorization = 'Bearer ' + token; h['X-HF-Authorization'] = 'Bearer ' + token; } return h; }
-function clean(v, fallback) { return typeof v === 'string' ? v.replace(/[\\r\\n\\t]+/g, ' ').slice(0, 400) : fallback; }
-async function readJson(r, label) { const raw = await r.text(); let data; try { data = JSON.parse(raw); } catch { throw new Error(label + ': Space không trả JSON hợp lệ; kiểm tra HF_TOKEN/quyền truy cập.'); } if (!r.ok) throw new Error(clean(data.detail || data.error || data.message, label + ' HTTP ' + r.status)); return data; }
-function pname(p) { return String(p.parameter_name || p.name || p.label || '').trim(); }
-function chooseEndpoint(info) { const all = Object.entries(info && info.named_endpoints || {}).map(([name, ep]) => { const params = Array.isArray(ep.parameters) ? ep.parameters : []; const names = params.map(p => pname(p).toLowerCase()); const hasPrompt = names.some(n => ['caption','prompt','description','sample_query'].includes(n)); const score = (/generate|music|text.?to.?music/i.test(name) ? 10 : 0) + (hasPrompt ? 8 : 0) + (names.includes('lyrics') ? 3 : 0); return { name, params, score, hasPrompt }; }).filter(x => x.score >= 8 && x.hasPrompt).sort((a,b) => b.score-a.score); if (!all.length) throw new Error('Không tìm thấy endpoint Gradio công khai có tham số caption/prompt. Cần kiểm tra API schema của Space.'); return all[0]; }
-function buildArgs(ep, payload, model) { const out = {}; const prompt = String(payload.prompt || '').trim(); const caption = [prompt, String(payload.style || payload.tags || '').trim()].filter(Boolean).join(', '); for (const p of ep.params) { const n = pname(p), k = n.toLowerCase(); let v; if (['caption','prompt','description','sample_query'].includes(k)) v = caption; else if (['lyrics','lyric'].includes(k)) v = payload.lyrics || ''; else if (['audio_duration','duration','duration_seconds'].includes(k)) v = Number(payload.duration) || 180; else if (['model','model_name','dit_model'].includes(k)) v = model || p.example_input || p.parameter_default; else if (['title','song_title'].includes(k)) v = payload.title || ''; else if (['thinking','use_format','enable_thinking'].includes(k)) v = p.parameter_default ?? true; else if (['vocal_language','language'].includes(k)) v = payload.language || 'Vietnamese'; else if (['instrumental','is_instrumental'].includes(k)) v = Boolean(payload.instrumental); else if (['bpm','tempo'].includes(k)) v = Number(payload.bpm || payload.tempo) || null; else if (['audio_format','format'].includes(k)) v = 'mp3'; else if (['batch_size','num_audios'].includes(k)) v = 1; else if (['seed','manual_seed'].includes(k)) v = -1; else if (p.parameter_has_default || Object.prototype.hasOwnProperty.call(p,'parameter_default')) v = p.parameter_default; else if (Object.prototype.hasOwnProperty.call(p,'example_input')) v = p.example_input; else v = null; out[n] = v; } return out; }
-function parseSse(raw) { const out=[]; let ev='message', data=[]; for (const line of raw.split(/\\r?\\n/)) { if (line.startsWith('event:')) ev=line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trim()); else if (!line.trim()) { if(data.length) out.push({event:ev,data:data.join('\\n')}); ev='message'; data=[]; } } if(data.length) out.push({event:ev,data:data.join('\\n')}); return out; }
-function findAudio(v, base) { if(Array.isArray(v)){ for(const x of v){const f=findAudio(x,base);if(f)return f;} } else if(v && typeof v==='object'){ const p=v.url||v.path||v.name, mime=String(v.mime_type||v.mimeType||'').toLowerCase(); if(typeof p==='string' && (mime.includes('audio') || /\\.(mp3|wav|flac|ogg)(\\?|$)/i.test(p) || p.startsWith('/tmp/'))){ if(/^https:\\/\\//i.test(p)) return p; if(p.startsWith('/gradio_api/file=')||p.startsWith('/file=')) return new URL(p,base).toString(); return new URL('/gradio_api/file='+encodeURIComponent(p),base).toString(); } for(const x of Object.values(v)){const f=findAudio(x,base);if(f)return f;} } else if(typeof v==='string' && /^https:\\/\\//i.test(v) && /\\.(mp3|wav|flac|ogg)(\\?|$)/i.test(v)) return v; return null; }
-async function proxyGradioGenerate(req,res,opts) {
- if(req.method!=='POST') return send(res,405,{error:'Method not allowed'});
- if(!opts.baseUrl||!opts.token) return send(res,503,{error:'Thiếu ACESTEP_API_URL hoặc HF_TOKEN trong môi trường máy chủ Vercel.'});
- let base; try { base=new URL(opts.baseUrl); if(base.protocol!=='https:') throw new Error(); } catch { return send(res,500,{error:'ACESTEP_API_URL phải là URL HTTPS của Hugging Face Space.'}); }
- const payload=req.body||{}; if(typeof payload.prompt!=='string'||!payload.prompt.trim()) return send(res,400,{error:'Thiếu prompt.'});
- const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),20000);
- try { const ir=await fetch(new URL('/gradio_api/info',base),{headers:authHeaders(opts.token),signal:ctl.signal}); const info=await readJson(ir,'Gradio API info'); const ep=chooseEndpoint(info); const name=ep.name.replace(/^\\/+|\\/+$/g,''); const args=buildArgs(ep,payload,opts.model); const sr=await fetch(new URL('/gradio_api/call/'+encodeURIComponent(name),base),{method:'POST',headers:authHeaders(opts.token,{'Content-Type':'application/json'}),body:JSON.stringify({data:ep.params.map(p=>args[pname(p)])}),signal:ctl.signal}); const submitted=await readJson(sr,'Gradio submit'); if(!submitted.event_id) throw new Error('Gradio không trả event_id.'); const job=JSON.stringify({eventId:String(submitted.event_id),endpoint:name}); return send(res,202,{job_id:opts.wrapJob(job),status:'queued',provider:'ACE-Step Gradio'}); }
- catch(e) { const code=e.cause && e.cause.code; const network=code==='ENOTFOUND'?'Không phân giải được tên miền ACE-Step. Kiểm tra ACESTEP_API_URL.':code==='ECONNREFUSED'?'Máy chủ ACE-Step từ chối kết nối hoặc đang ngủ.':code==='ETIMEDOUT'?'Kết nối đến ACE-Step quá thời gian chờ.':null; return send(res,502,{error:e.name==='AbortError'?'Hết thời gian kết nối Gradio khi gửi tác vụ.':network|| (e.message==='fetch failed'?'Không kết nối được Hugging Face Space. Kiểm tra URL, trạng thái Space và HF_TOKEN.':clean(e.message,'Không thể gửi tác vụ đến ACE-Step Gradio.')),code:code||undefined}); } finally {clearTimeout(timer);} }
-async function pollGradio(opts) { const job=JSON.parse(opts.job); if(!job||!job.endpoint||!job.eventId) throw new Error('Thông tin Gradio job không hợp lệ.'); const u=new URL('/gradio_api/call/'+encodeURIComponent(job.endpoint)+'/'+encodeURIComponent(job.eventId),opts.baseUrl); const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),11000); try { const r=await fetch(u,{headers:authHeaders(opts.token,{Accept:'text/event-stream'}),signal:ctl.signal}); if(!r.ok) throw new Error('Gradio status HTTP '+r.status); const reader=r.body.getReader(), decoder=new TextDecoder(); let buffer=''; while(true){const x=await reader.read();if(x.done)break;buffer+=decoder.decode(x.value,{stream:true}); const last=buffer.lastIndexOf('\\n\\n'); if(last<0)continue; const chunk=buffer.slice(0,last+2);buffer=buffer.slice(last+2); for(const ev of parseSse(chunk)){if(ev.event==='error')throw new Error(clean(ev.data,'ACE-Step Gradio generation failed.')); if(ev.event==='complete'){let result;try{result=JSON.parse(ev.data);}catch{result=ev.data;} const audioUrl=findAudio(result,opts.baseUrl); if(!audioUrl)throw new Error('ACE-Step hoàn tất nhưng không tìm thấy file audio trong kết quả Gradio.'); return {status:'succeeded',audioUrl};}} } return {status:'processing'}; } catch(e){if(e.name==='AbortError')return {status:'processing'};throw e;} finally{clearTimeout(timer);} }
-async function downloadAndStoreAudio(audioUrl,opts) { const parsed=new URL(audioUrl), base=new URL(opts.baseUrl); if(parsed.protocol!=='https:'||parsed.hostname!==base.hostname)throw new Error('Từ chối tải audio từ host không thuộc ACE-Step Space.'); const r=await fetch(parsed,{headers:authHeaders(opts.token),signal:AbortSignal.timeout(30000)}); if(!r.ok)throw new Error('Không tải được audio từ ACE-Step (HTTP '+r.status+').'); const ct=(r.headers.get('content-type')||'').toLowerCase(); if(!ct.includes('audio')&&!ct.includes('octet-stream'))throw new Error('ACE-Step không trả dữ liệu audio hợp lệ.'); const bytes=Buffer.from(await r.arrayBuffer()); if(!bytes.length||bytes.length>MAX_AUDIO_BYTES)throw new Error('Kích thước audio không hợp lệ (tối đa 100 MB).'); const mp3=bytes.subarray(0,3).toString()==='ID3'||(bytes.length>1&&bytes[0]===255&&(bytes[1]&224)===224); if(!mp3)throw new Error('File kết quả không phải MP3 hợp lệ.'); const sb=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY; if(!sb||!key)throw new Error('Thiếu cấu hình Supabase Storage phía máy chủ.'); const bucket=process.env.SUPABASE_STORAGE_BUCKET||'suno-audio', auth={apikey:key,Authorization:'Bearer '+key}; const check=await fetch(new URL('/storage/v1/bucket/'+encodeURIComponent(bucket),sb),{headers:auth}); if(check.status===404){const c=await fetch(new URL('/storage/v1/bucket',sb),{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({id:bucket,name:bucket,public:false,file_size_limit:MAX_AUDIO_BYTES,allowed_mime_types:['audio/mpeg']})});if(!c.ok&&c.status!==409)throw new Error('Không tạo được bucket Supabase Storage.');}else if(!check.ok)throw new Error('Không kiểm tra được bucket Supabase Storage.'); const path=opts.userId+'/'+opts.jobId+'.mp3', encoded=path.split('/').map(encodeURIComponent).join('/'); const up=await fetch(new URL('/storage/v1/object/'+encodeURIComponent(bucket)+'/'+encoded,sb),{method:'POST',headers:{...auth,'Content-Type':'audio/mpeg','x-upsert':'true'},body:bytes});if(!up.ok)throw new Error('Không lưu được MP3 vào Supabase Storage (HTTP '+up.status+').'); const sr=await fetch(new URL('/storage/v1/object/sign/'+encodeURIComponent(bucket)+'/'+encoded,sb),{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:604800})});if(!sr.ok)throw new Error('Đã tải MP3 lên nhưng không tạo được liên kết tải xuống.');const sd=await sr.json(),signed=sd.signedURL||sd.signedUrl;if(!signed)throw new Error('Supabase không trả signed URL.');return {url:new URL(signed,sb).toString(),storagePath:path}; }
-async function proxyGradioStatus(req,res,opts) { if(req.method!=='GET')return send(res,405,{error:'Method not allowed'}); try {const result=await pollGradio({...opts,job:req.upstreamJobId});if(result.status!=='succeeded')return send(res,200,{status:'processing'});const stored=await downloadAndStoreAudio(result.audioUrl,{...opts,jobId:req.jobId,userId:req.userId});return send(res,200,{status:'completed',url:stored.url,audio_url:stored.url,storage_path:stored.storagePath});}catch(e){return send(res,502,{status:'failed',error:clean(e.message,'Không thể hoàn tất tác vụ ACE-Step.')});}}
-module.exports={proxyGradioGenerate,proxyGradioStatus};
+const SPACE_HOST = 'ace-music-ace-step-v1-5.hf.space';
+
+function send(res, status, body) {
+  return res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(body));
+}
+function authHeaders(token, extra = {}) {
+  const headers = { Accept: 'application/json', ...extra };
+  if (token) {
+    headers.Authorization = 'Bearer ' + token;
+    headers['X-HF-Authorization'] = 'Bearer ' + token;
+  }
+  return headers;
+}
+function clean(value, fallback) {
+  return typeof value === 'string' ? value.replace(/[\r\n\t]+/g, ' ').slice(0, 400) : fallback;
+}
+function validateBaseUrl(value) {
+  const base = new URL(value);
+  if (base.protocol !== 'https:' || base.hostname !== SPACE_HOST || (base.pathname !== '/' && base.pathname !== '')) {
+    throw new Error('ACESTEP_API_URL phải là URL gốc https://ace-music-ace-step-v1-5.hf.space (không thêm /generate).');
+  }
+  return base;
+}
+async function readJson(response, label) {
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); }
+  catch { throw new Error(label + ': Space không trả JSON hợp lệ; kiểm tra HF_TOKEN, quyền truy cập và trạng thái Space.'); }
+  if (!response.ok) throw new Error(clean(data.detail || data.error || data.message, label + ' HTTP ' + response.status));
+  return data;
+}
+function parameterName(parameter) {
+  return String(parameter.parameter_name || parameter.name || parameter.label || '').trim();
+}
+function chooseEndpoint(info) {
+  const endpoints = info && info.named_endpoints ? info.named_endpoints : {};
+  const ranked = Object.entries(endpoints).map(([name, endpoint]) => {
+    const parameters = Array.isArray(endpoint.parameters) ? endpoint.parameters : [];
+    const names = parameters.map(parameter => parameterName(parameter).toLowerCase());
+    const hasPrompt = names.some(name => ['caption', 'prompt', 'description', 'sample_query'].includes(name));
+    const score = (/generate|music|text.?to.?music/i.test(name) ? 10 : 0) + (hasPrompt ? 8 : 0) + (names.includes('lyrics') ? 3 : 0);
+    return { name, parameters, score, hasPrompt };
+  }).filter(item => item.score >= 8 && item.hasPrompt).sort((a, b) => b.score - a.score);
+  if (!ranked.length) throw new Error('Không tìm thấy endpoint Gradio công khai có tham số caption/prompt. Cần xác minh schema của Space.');
+  return ranked[0];
+}
+function buildArguments(endpoint, payload, model) {
+  const values = {};
+  const prompt = String(payload.prompt || '').trim();
+  const caption = [prompt, String(payload.style || payload.tags || '').trim()].filter(Boolean).join(', ');
+  for (const parameter of endpoint.parameters) {
+    const name = parameterName(parameter);
+    const key = name.toLowerCase();
+    let value;
+    if (['caption', 'prompt', 'description', 'sample_query'].includes(key)) value = caption;
+    else if (['lyrics', 'lyric'].includes(key)) value = payload.lyrics || '';
+    else if (['audio_duration', 'duration', 'duration_seconds'].includes(key)) value = Number(payload.duration) || 180;
+    else if (['model', 'model_name', 'dit_model'].includes(key)) value = model || parameter.example_input || parameter.parameter_default;
+    else if (['title', 'song_title'].includes(key)) value = payload.title || '';
+    else if (['thinking', 'use_format', 'enable_thinking'].includes(key)) value = parameter.parameter_default ?? true;
+    else if (['vocal_language', 'language'].includes(key)) value = payload.language || 'Vietnamese';
+    else if (['instrumental', 'is_instrumental'].includes(key)) value = Boolean(payload.instrumental);
+    else if (['bpm', 'tempo'].includes(key)) value = Number(payload.bpm || payload.tempo) || null;
+    else if (['audio_format', 'format'].includes(key)) value = 'mp3';
+    else if (['batch_size', 'num_audios'].includes(key)) value = 1;
+    else if (['seed', 'manual_seed'].includes(key)) value = -1;
+    else if (parameter.parameter_has_default || Object.prototype.hasOwnProperty.call(parameter, 'parameter_default')) value = parameter.parameter_default;
+    else if (Object.prototype.hasOwnProperty.call(parameter, 'example_input')) value = parameter.example_input;
+    else value = null;
+    values[name] = value;
+  }
+  return values;
+}
+function parseSse(raw) {
+  const events = [];
+  let eventName = 'message';
+  let data = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.startsWith('event:')) eventName = line.slice(6).trim();
+    else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+    else if (!line.trim()) {
+      if (data.length) events.push({ event: eventName, data: data.join('\n') });
+      eventName = 'message';
+      data = [];
+    }
+  }
+  if (data.length) events.push({ event: eventName, data: data.join('\n') });
+  return events;
+}
+function findAudio(value, baseUrl) {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findAudio(item, baseUrl);
+      if (found) return found;
+    }
+  } else if (value && typeof value === 'object') {
+    const path = value.url || value.path || value.name;
+    const mime = String(value.mime_type || value.mimeType || '').toLowerCase();
+    if (typeof path === 'string' && (mime.includes('audio') || /\.(mp3|wav|flac|ogg)(\?|$)/i.test(path) || path.startsWith('/tmp/'))) {
+      if (/^https:\/\//i.test(path)) return path;
+      if (path.startsWith('/gradio_api/file=') || path.startsWith('/file=')) return new URL(path, baseUrl).toString();
+      return new URL('/gradio_api/file=' + encodeURIComponent(path), baseUrl).toString();
+    }
+    for (const child of Object.values(value)) {
+      const found = findAudio(child, baseUrl);
+      if (found) return found;
+    }
+  } else if (typeof value === 'string' && /^https:\/\//i.test(value) && /\.(mp3|wav|flac|ogg)(\?|$)/i.test(value)) {
+    return value;
+  }
+  return null;
+}
+function networkError(error) {
+  const code = error && error.cause && error.cause.code;
+  if (code === 'ENOTFOUND') return 'Không phân giải được tên miền ACE-Step. Kiểm tra ACESTEP_API_URL.';
+  if (code === 'ECONNREFUSED') return 'Máy chủ ACE-Step từ chối kết nối hoặc đang ngủ.';
+  if (code === 'ETIMEDOUT') return 'Kết nối đến ACE-Step quá thời gian chờ.';
+  if (error && error.message === 'fetch failed') return 'Không kết nối được Hugging Face Space. Kiểm tra URL, trạng thái Space và HF_TOKEN.';
+  return null;
+}
+
+async function proxyGradioGenerate(req, res, options) {
+  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  if (!options.baseUrl || !options.token) return send(res, 503, { error: 'Thiếu ACESTEP_API_URL hoặc HF_TOKEN trong môi trường máy chủ Vercel.' });
+  let base;
+  try { base = validateBaseUrl(options.baseUrl); }
+  catch (error) { return send(res, 500, { error: error.message }); }
+  const payload = req.body || {};
+  if (typeof payload.prompt !== 'string' || !payload.prompt.trim()) return send(res, 400, { error: 'Thiếu prompt.' });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const infoResponse = await fetch(new URL('/gradio_api/info', base), {
+      headers: authHeaders(options.token),
+      signal: controller.signal
+    });
+    const info = await readJson(infoResponse, 'Gradio API info');
+    const endpoint = chooseEndpoint(info);
+    const endpointName = endpoint.name.replace(/^\/+|\/+$/g, '');
+    const values = buildArguments(endpoint, payload, options.model);
+    const submitResponse = await fetch(new URL('/gradio_api/call/' + encodeURIComponent(endpointName), base), {
+      method: 'POST',
+      headers: authHeaders(options.token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ data: endpoint.parameters.map(parameter => values[parameterName(parameter)]) }),
+      signal: controller.signal
+    });
+    const submitted = await readJson(submitResponse, 'Gradio submit');
+    if (!submitted.event_id) throw new Error('Gradio không trả event_id.');
+    const upstreamJob = JSON.stringify({ eventId: String(submitted.event_id), endpoint: endpointName });
+    return send(res, 202, {
+      job_id: options.wrapJob(upstreamJob),
+      status: 'queued',
+      provider: 'ACE-Step Gradio'
+    });
+  } catch (error) {
+    const message = error.name === 'AbortError'
+      ? 'Hết thời gian kết nối Gradio khi gửi tác vụ.'
+      : (networkError(error) || clean(error.message, 'Không thể gửi tác vụ đến ACE-Step Gradio.'));
+    return send(res, 502, { error: message, code: error.cause && error.cause.code });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pollGradio(options) {
+  const job = JSON.parse(options.job);
+  if (!job || !job.endpoint || !job.eventId) throw new Error('Thông tin Gradio job không hợp lệ.');
+  const url = new URL('/gradio_api/call/' + encodeURIComponent(job.endpoint) + '/' + encodeURIComponent(job.eventId), options.baseUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 11000);
+  try {
+    const response = await fetch(url, {
+      headers: authHeaders(options.token, { Accept: 'text/event-stream' }),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Gradio status HTTP ' + response.status);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      const boundary = buffer.lastIndexOf('\n\n');
+      if (boundary < 0) continue;
+      const completeChunk = buffer.slice(0, boundary + 2);
+      buffer = buffer.slice(boundary + 2);
+      for (const event of parseSse(completeChunk)) {
+        if (event.event === 'error') throw new Error(clean(event.data, 'ACE-Step Gradio generation failed.'));
+        if (event.event === 'complete') {
+          let result;
+          try { result = JSON.parse(event.data); } catch { result = event.data; }
+          const audioUrl = findAudio(result, options.baseUrl);
+          if (!audioUrl) throw new Error('ACE-Step hoàn tất nhưng không tìm thấy file audio trong kết quả Gradio.');
+          return { status: 'succeeded', audioUrl };
+        }
+      }
+    }
+    return { status: 'processing' };
+  } catch (error) {
+    if (error.name === 'AbortError') return { status: 'processing' };
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadAndStoreAudio(audioUrl, options) {
+  const parsed = new URL(audioUrl);
+  const base = validateBaseUrl(options.baseUrl);
+  if (parsed.protocol !== 'https:' || parsed.hostname !== base.hostname) {
+    throw new Error('Từ chối tải audio từ host không thuộc ACE-Step Space.');
+  }
+  const response = await fetch(parsed, {
+    headers: authHeaders(options.token),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) throw new Error('Không tải được audio từ ACE-Step (HTTP ' + response.status + ').');
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('audio') && !contentType.includes('octet-stream')) {
+    throw new Error('ACE-Step không trả dữ liệu audio hợp lệ.');
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_AUDIO_BYTES) throw new Error('Kích thước audio không hợp lệ (tối đa 100 MB).');
+  const isMp3 = bytes.subarray(0, 3).toString() === 'ID3' ||
+    (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+  if (!isMp3) throw new Error('File kết quả không phải MP3 hợp lệ.');
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) throw new Error('Thiếu cấu hình Supabase Storage phía máy chủ.');
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'suno-audio';
+  const auth = { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey };
+  const bucketUrl = new URL('/storage/v1/bucket/' + encodeURIComponent(bucket), supabaseUrl);
+  const checkBucket = await fetch(bucketUrl, { headers: auth });
+  if (checkBucket.status === 404) {
+    const createBucket = await fetch(new URL('/storage/v1/bucket', supabaseUrl), {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: bucket,
+        name: bucket,
+        public: false,
+        file_size_limit: MAX_AUDIO_BYTES,
+        allowed_mime_types: ['audio/mpeg']
+      })
+    });
+    if (!createBucket.ok && createBucket.status !== 409) throw new Error('Không tạo được bucket Supabase Storage.');
+  } else if (!checkBucket.ok) {
+    throw new Error('Không kiểm tra được bucket Supabase Storage.');
+  }
+
+  const storagePath = options.userId + '/' + options.jobId + '.mp3';
+  const encodedPath = storagePath.split('/').map(encodeURIComponent).join('/');
+  const upload = await fetch(new URL('/storage/v1/object/' + encodeURIComponent(bucket) + '/' + encodedPath, supabaseUrl), {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'audio/mpeg', 'x-upsert': 'true' },
+    body: bytes
+  });
+  if (!upload.ok) throw new Error('Không lưu được MP3 vào Supabase Storage (HTTP ' + upload.status + ').');
+
+  const signedResponse = await fetch(new URL('/storage/v1/object/sign/' + encodeURIComponent(bucket) + '/' + encodedPath, supabaseUrl), {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expiresIn: 604800 })
+  });
+  if (!signedResponse.ok) throw new Error('MP3 đã tải lên nhưng không tạo được liên kết tải xuống.');
+  const signedData = await signedResponse.json();
+  const signedPath = signedData.signedURL || signedData.signedUrl;
+  if (!signedPath) throw new Error('Supabase không trả signed URL.');
+  return { url: new URL(signedPath, supabaseUrl).toString(), storagePath };
+}
+
+async function proxyGradioStatus(req, res, options) {
+  if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
+  try {
+    const result = await pollGradio({ ...options, job: req.upstreamJobId });
+    if (result.status !== 'succeeded') return send(res, 200, { status: 'processing' });
+    const stored = await downloadAndStoreAudio(result.audioUrl, {
+      ...options,
+      jobId: req.jobId,
+      userId: req.userId
+    });
+    return send(res, 200, {
+      status: 'completed',
+      url: stored.url,
+      audio_url: stored.url,
+      storage_path: stored.storagePath
+    });
+  } catch (error) {
+    return send(res, 502, { status: 'failed', error: clean(error.message, 'Không thể hoàn tất tác vụ ACE-Step.') });
+  }
+}
+
+module.exports = { proxyGradioGenerate, proxyGradioStatus };
