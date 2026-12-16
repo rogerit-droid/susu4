@@ -58,7 +58,7 @@ Prerequisites: Python 3.11 or later, Git, and a Hugging Face account eligible to
 4. Wait until the Space build finishes and the Space shows **Running**. If ZeroGPU access is not available, the script stops; it does not buy or select paid GPU hardware.
 5. Create a Hugging Face token with **READ** access to this private Space. Do not paste the token into chat or commit it to Git.
 
-The Space uses the Turbo DiT model, no 5Hz LM, 8 inference steps, a single queue worker, MP3 output and a first-test duration range of 10–180 seconds. ZeroGPU uses shared daily GPU quotas: current Hugging Face documentation lists 2 minutes/day anonymous, 5 minutes/day Free, 40 minutes/day PRO and automatic prepaid-credit billing for eligible paid tiers after included quota. The app does not attach a paid-tier token by default. A quota is not a guarantee of a free generation or queue slot. <Cite refs={["turn260263search3","turn260263search4"]}/>
+The Space uses the Turbo DiT model, no 5Hz LM, 8 inference steps, a single queue worker, MP3 output and a first-test duration range of 10–180 seconds. ZeroGPU uses shared daily GPU quotas: current Hugging Face documentation lists 2 minutes/day anonymous, 5 minutes/day Free, 40 minutes/day PRO and automatic prepaid-credit billing for eligible paid tiers after included quota. The app does not attach a paid-tier token by default. A quota is not a guarantee of a free generation or queue slot. See the [Hugging Face ZeroGPU quota documentation](https://huggingface.co/docs/hub/spaces-zerogpu) for the current quota and billing rules.
 
 ### Connect Vercel Preview
 
@@ -70,7 +70,7 @@ In Vercel → Project → Settings → Environment Variables, set these values f
 
 Redeploy a Preview build after saving the variables. Do not add these values to Production during this validation.
 
-The gateway calls `POST /gradio_api/call/generate`, receives an `event_id`, polls the Server-Sent Events result route and signs the returned MP3 URL for same-origin playback/download. Private Spaces require a READ token; it is sent in the `X-HF-Authorization` header from the server and is never included in browser requests. <Cite refs={["turn260263search0","turn260263search5"]}/>
+The gateway calls `POST /gradio_api/call/generate`, receives an `event_id`, polls the Server-Sent Events result route and signs the returned MP3 URL for same-origin playback/download. Private Spaces require a READ token; it is sent in the `X-HF-Authorization` header from the server and is never included in browser requests. See the [Spaces API guide](https://huggingface.co/docs/hub/spaces-api-endpoints) and [Spaces agent authentication guide](https://huggingface.co/docs/hub/spaces-agents) for private Space access and token-header requirements.
 
 ### First Vietnamese music test
 
