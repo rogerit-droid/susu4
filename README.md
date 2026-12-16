@@ -6,7 +6,7 @@ A free-first music and music-video workspace based on the original static projec
 
 - Vercel hosts the web app and lightweight API proxy. It does **not** run ACE-Step or Wan model weights.
 - This project does not ship a free hosted inference endpoint. No stable, unlimited, high-quality free hosted endpoint can be promised.
-- Music generation is wired to an **ACE-Step-compatible endpoint** using `ACESTEP_API_URL`. You must supply an endpoint you are authorized to use. It can be a community-hosted free Space while its public quota is available, or a separately hosted ACE-Step deployment. The app does not automatically fall back to paid APIs.
+- Music generation now includes a native **ACE-Step 1.5 REST adapter**. Set `ACESTEP_API_URL` to the full `https://.../v1/music/generate` endpoint. The adapter maps prompt/style/lyrics/duration to ACE-Step fields, polls the documented `/v1/jobs/{job_id}` route automatically, and resolves `/v1/audio` result paths. The public Hugging Face Space documentation describes this API, but public availability, queue capacity and usage limits can change; it is not an unlimited SLA. The app does not automatically fall back to paid APIs.
 - Video generation is wired to a **Wan-compatible endpoint** using `WAN_API_URL`. It remains disabled until configured. No paid video provider is called automatically.
 - The MV Composer is local browser processing: it combines a local audio file, user-provided images, title and optional lyrics. It does not create AI motion footage. It records WebM first and attempts MP4 H.264/AAC conversion through FFmpeg.wasm loaded from jsDelivr. If the browser, memory, CDN or codec prevents conversion, the WebM output remains available.
 - MP3/WAV export from the AI provider is not transcoded by the app. The provider must return an audio URL in a supported format. The app's local MV export is video output.
@@ -33,7 +33,7 @@ Do not put provider keys in frontend code, `localStorage`, GitHub, or `.env` com
 
 ## Provider adapter contract
 
-The API routes are deliberately provider-neutral. They do not assume that every ACE-Step or Wan deployment exposes the same HTTP interface. Configure a small adapter/wrapper endpoint that translates the incoming JSON into the specific model API you run.
+Music uses a built-in ACE-Step 1.5 adapter. Video remains provider-neutral because hosted video APIs have different request contracts and genuinely free public inference capacity is not guaranteed. Configure a compatible video endpoint only after checking its current free quota and terms.
 
 ### Music generation
 
@@ -52,7 +52,7 @@ The API routes are deliberately provider-neutral. They do not assume that every 
 }
 ```
 
-The configured provider should respond with either an immediate media URL:
+The native ACE-Step endpoint accepts the fields documented by the upstream Space API and returns a `job_id`; the app polls `/v1/jobs/{job_id}` and reads `result.first_audio_path` / `result.audio_paths`. For other compatible wrappers, the endpoint may respond with an immediate media URL:
 
 ```json
 { "audio_url": "https://provider.example/result.mp3" }
