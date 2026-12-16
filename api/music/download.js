@@ -84,7 +84,8 @@ module.exports = async (req, res) => {
 
     res.setHeader('Content-Type', type);
     res.setHeader('Content-Length', String(data.length));
-    res.setHeader('Content-Disposition', 'attachment; filename="' + safeFilename(req.query?.name) + '"');
+    const disposition = req.query?.download === '1' ? 'attachment' : 'inline';
+    res.setHeader('Content-Disposition', disposition + '; filename="' + safeFilename(req.query?.name) + '"');
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.status(200).send(data);
