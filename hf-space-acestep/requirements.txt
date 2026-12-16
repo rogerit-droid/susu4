@@ -3,8 +3,10 @@ torch==2.10.0+cu128
 torchvision==0.25.0+cu128
 torchaudio==2.10.0+cu128
 
+# ACE-Step 1.5 upstream runtime dependencies (Linux x86_64 / Python 3.12).
+# Do not add the "spaces" package here: Hugging Face's ZeroGPU runtime pins
+# its compatible version before installing this file.
 gradio==6.2.0
-spaces
 transformers>=4.51.0,<4.58.0
 diffusers>=0.37.0
 safetensors==0.7.0
@@ -21,7 +23,21 @@ torchcodec>=0.9.1
 torchao>=0.16.0,<0.17.0
 pytorch-wavelets>=1.3.0
 pywavelets>=1.9.0
-mutagen>=1.47.0
+
+# Model loading / service / media metadata
 huggingface-hub>=0.36.0
+modelscope
+mutagen>=1.47.0
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.18
+diskcache
+
+# ACE-Step handler imports (LoRA / training utility mixins)
+peft>=0.18.0
+lycoris-lora
+lightning>=2.0.0
+tensorboard>=2.20.0
+typer-slim>=0.21.1
 toml
 setuptools<72
