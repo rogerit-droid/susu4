@@ -7,3 +7,5 @@ Vercel Production variables cần có: `ACESTEP_API_URL=https://ace-music-ace-st
 Bucket được tạo private khi cần. File được kiểm tra chữ ký MP3, giới hạn 100 MB, lưu theo user/job và trả signed URL 7 ngày. Không đưa HF_TOKEN ra trình duyệt.
 
 Lưu ý: cần kiểm tra schema Gradio đang chạy trên Space và thực hiện tạo MP3 thực tế trước khi bật Production. Space ZeroGPU vẫn có quota/chính sách riêng.
+
+The current Space schema is not retrievable in this integration session, so endpoint name, exact argument mapping, output file format, and live ZeroGPU execution remain unverified. If ACE-Step returns WAV rather than MP3, this branch deliberately fails MP3 validation instead of renaming WAV data to `.mp3`; a real transcoding stage must be added before acceptance.
