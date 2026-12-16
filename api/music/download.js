@@ -17,7 +17,15 @@ function validateAudioUrl(value) {
     const url = new URL(String(value || ''));
     if (url.protocol !== 'https:' || !allowedOrigins().has(url.origin)) return null;
     if (url.username || url.password || url.hash) return null;
-    if (url.pathname === '/v1/audio') return url.searchParams.get('path') ? url : null;
+    if (url.pathname === '/v1/audio') {
+      const configured = process.env.ACESTEP_API_URL || '';
+      let legacyRestOrigin = false;
+      try {
+        const endpoint = new URL(configured);
+        legacyRestOrigin = /\/v1\/music\/generate\/?$/.test(endpoint.pathname);
+      } catch { /* Gradio Space base URLs are not legacy REST endpoints. */ }
+      return legacyRestOrigin && url.searchParams.get('path') ? url : null;
+    }
     if (url.pathname.startsWith('/gradio_api/file=') || url.pathname.startsWith('/file=')) {
       const filePath = decodeURIComponent(url.pathname.slice(url.pathname.indexOf('=') + 1));
       if (!filePath.startsWith('/tmp/') || filePath.includes('..')) return null;
