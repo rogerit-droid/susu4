@@ -50,7 +50,9 @@ test('ACE-Step 1.5 native API receives its documented music fields', () => {
   assert.match(provider, /caption: \[payload\.prompt, payload\.style \|\| payload\.tags\]/);
   assert.match(provider, /audio_duration:/);
   assert.match(provider, /vocal_language:/);
-  assert.match(provider, /thinking: true/);
+  assert.match(provider, /thinking: false/);
+  assert.match(provider, /use_format: false/);
+  assert.match(provider, /instrumental: Boolean\(payload\.instrumental\)/);
   assert.match(provider, /batch_size: 1/);
 });
 
