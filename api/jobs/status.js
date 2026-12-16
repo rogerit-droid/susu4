@@ -1,4 +1,4 @@
-const { proxyRestStatus } = require('../_lib/acestep-rest');
+const { proxyGradioStatus } = require('../_lib/gradio');
 const { proxyStatus } = require('../_lib/provider');
 const { getUser, sign, safeEqual } = require('../_lib/auth');
 
@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
   catch { return res.status(400).json({ error: 'Gradio job ID không hợp lệ.' }); }
 
   const prefix = tier === 'p' ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
-  return proxyRestStatus(req, res, {
+  return proxyGradioStatus(req, res, {
     baseUrl: process.env[prefix + 'API_URL'] || process.env.ACESTEP_API_URL,
     token: process.env.HF_TOKEN,
     upstreamJobId: job,
