@@ -43,3 +43,27 @@ test('Trial and payment schema prevent repeated trial and transaction identifier
   assert.match(sql, /o\.amount<>p_amount/);
   assert.match(sql, /grant execute on function apply_payment\(text,text,bigint\) to service_role/i);
 });
+
+
+test('ACE-Step 1.5 native API receives its documented music fields', () => {
+  const provider = read('api/_lib/provider.js');
+  assert.match(provider, /caption: \[payload\.prompt, payload\.style \|\| payload\.tags\]/);
+  assert.match(provider, /audio_duration:/);
+  assert.match(provider, /vocal_language:/);
+  assert.match(provider, /thinking: true/);
+  assert.match(provider, /batch_size: 1/);
+});
+
+test('ACE-Step native async jobs use documented job path and audio result fields', () => {
+  const provider = read('api/_lib/provider.js');
+  assert.match(provider, /\\/v1\\/jobs\\/\\{job_id\\}/);
+  assert.match(provider, /first_audio_path/);
+  assert.match(provider, /audio_paths\\?\\.\\[0\\]/);
+  assert.match(provider, /url\\.startsWith\\('\\/v1\\/audio\\?'/);
+});
+
+test('music prompt is translated to ACE-Step without requiring a third-party adapter', () => {
+  const provider = read('api/_lib/provider.js');
+  assert.match(provider, /nativeAceStep/);
+  assert.match(provider, /ACESTEP_API_URL/);
+});
