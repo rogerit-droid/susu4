@@ -106,7 +106,7 @@ async function proxyStatus(req, res) {
   // ACE-Step's documented native status route is GET /v1/jobs/{job_id}.
   if (!statusUrl && kind === 'music' && process.env.ACESTEP_API_URL) {
     const base = new URL(process.env.ACESTEP_API_URL);
-    base.pathname = base.pathname.replace(/\\/v1\\/music\\/generate\\/?$/, '').replace(/\\/$/, '');
+    base.pathname = base.pathname.replace(/\/v1\/music\/generate\/?$/, '').replace(/\/$/, '');
     statusUrl = base.toString().replace(/\\/$/, '') + '/v1/jobs/{job_id}';
   }
   let key = kind === 'music' ? process.env.ACESTEP_API_KEY : process.env.WAN_API_KEY;
