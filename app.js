@@ -204,6 +204,12 @@
       const url = await callMusicApi(track);
       track.audioUrl = url;
       track.status = 'ready';
+      probeAudioDuration(url).then(actualDuration => {
+        if (Number.isFinite(actualDuration) && actualDuration > 0) {
+          track.actualDuration = actualDuration;
+          saveState(); renderMusicList(); renderLibrary();
+        }
+      });
       showToast('Provider đã trả về bản nhạc AI.', 'success');
     } catch (err) {
       console.error(err);
@@ -362,7 +368,7 @@
       </div>
       <p class="track-prompt" title="${esc(track.prompt)}">${esc(track.prompt)}</p>
       <div class="track-meta">
-        <span>${formatDuration(track.duration)}</span>
+        <span>${formatDuration(Number.isFinite(track.actualDuration) ? track.actualDuration : track.duration)} ${Number.isFinite(track.actualDuration) ? 'thực tế' : 'yêu cầu'}</span>
         <span class="meta-dot"></span>
         <span>${esc(vocalLabel(track.vocal))}</span>
         <span class="meta-dot"></span>
@@ -371,6 +377,19 @@
 
     card.appendChild(cover);
     card.appendChild(body);
+    if (track.lyrics) {
+      const lyrics = document.createElement('details');
+      lyrics.className = 'track-lyrics';
+      lyrics.style.cssText = 'margin:8px 0;padding:8px 10px;border:1px solid rgba(255,255,255,.10);border-radius:8px';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Xem lời bài hát / lyrics';
+      summary.style.cursor = 'pointer';
+      const text = document.createElement('pre');
+      text.textContent = track.lyrics;
+      text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0 0;opacity:.9';
+      lyrics.append(summary, text);
+      card.appendChild(lyrics);
+    }
 
     if (track.status === 'generating') {
       const note = document.createElement('div');
@@ -1303,6 +1322,26 @@
   function esc(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function isBlobUrl(url) { return typeof url === 'string' && url.startsWith('blob:'); }
   function cssEscape(s) { return String(s).replace(/"/g, '\\"'); }
+  function probeAudioDuration(url) {
+    return new Promise(resolve => {
+      const probe = new Audio();
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        probe.removeAttribute('src');
+        probe.load();
+        resolve(value);
+      };
+      probe.preload = 'metadata';
+      probe.addEventListener('loadedmetadata', () => finish(Number.isFinite(probe.duration) ? probe.duration : null), { once: true });
+      probe.addEventListener('error', () => finish(null), { once: true });
+      setTimeout(() => finish(null), 15000);
+      probe.src = url;
+      probe.load();
+    });
+  }
+
   function formatDuration(sec) {
     sec = Math.max(0, Math.round(Number(sec) || 0));
     const m = Math.floor(sec / 60);
