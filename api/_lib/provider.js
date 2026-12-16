@@ -107,7 +107,7 @@ async function proxyStatus(req, res) {
   if (!statusUrl && kind === 'music' && process.env.ACESTEP_API_URL) {
     const base = new URL(process.env.ACESTEP_API_URL);
     base.pathname = base.pathname.replace(/\/v1\/music\/generate\/?$/, '').replace(/\/$/, '');
-    statusUrl = base.toString().replace(/\\/$/, '') + '/v1/jobs/{job_id}';
+    statusUrl = base.toString().replace(/\/$/, '') + '/v1/jobs/{job_id}';
   }
   let key = kind === 'music' ? process.env.ACESTEP_API_KEY : process.env.WAN_API_KEY;
   if (req.premium && kind === 'music') {
