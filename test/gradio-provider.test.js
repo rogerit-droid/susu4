@@ -193,3 +193,20 @@ test('Gradio failure SSE is returned as a failed job, not a fake completed resul
   assert.equal(res.body.status,'failed');
   assert.match(res.body.error,/quota exceeded/i);
 });
+
+test('private ACE-Step Space scaffold pins MIT source and requests only ZeroGPU',()=>{
+  const fs=require('node:fs');
+  const path=require('node:path');
+  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+  const app=read('hf-space-acestep/app.py');
+  const deploy=read('hf-space-acestep/deploy_space.py');
+  const readme=read('hf-space-acestep/README.md');
+  assert.match(app,/@spaces\.GPU\(duration=180\)/);
+  assert.match(app,/GenerationConfig\([\s\S]*audio_format="mp3"/);
+  assert.match(app,/vocal_language=language/);
+  assert.match(app,/actual_duration_seconds/);
+  assert.match(deploy,/private=True/);
+  assert.match(deploy,/hardware="zero-a10g"/);
+  assert.doesNotMatch(deploy,/hf_[A-Za-z0-9]{20,}/);
+  assert.match(readme,/ACE-Step 1\.5/);
+});
