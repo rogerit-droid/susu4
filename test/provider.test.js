@@ -45,6 +45,10 @@ test('uses the public ACE-Step Space when no custom endpoint is configured', asy
   assert.equal(sentBody.lyrics, 'Mưa rơi trên phố');
   assert.equal(sentBody.audio_duration, 20);
   assert.equal(sentBody.vocal_language, 'vi');
+  assert.equal(sentBody.audio_format, 'mp3');
+  assert.equal(sentBody.thinking, false);
+  assert.equal(sentBody.use_format, false);
+  assert.equal(sentBody.instrumental, false);
   assert.equal(res.statusCode, 202);
   assert.equal(res.body.job_id, 'public-space-job');
 });
