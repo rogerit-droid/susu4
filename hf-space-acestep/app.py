@@ -111,7 +111,7 @@ def _prepare_caption_and_lyrics(prompt, style, lyrics):
     return caption, lyrics, moved_prompt_to_lyrics
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU(duration=180)
 def generate_track(
     prompt: str,
     style: str,
