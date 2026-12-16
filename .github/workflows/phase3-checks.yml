@@ -16,7 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Syntax checks
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: JavaScript syntax checks
         run: npm run check
+      - name: ACE-Step Space Python syntax checks
+        run: python -m py_compile hf-space-acestep/app.py hf-space-acestep/deploy_space.py
       - name: Automated tests
         run: npm test
