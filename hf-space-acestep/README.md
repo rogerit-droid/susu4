@@ -5,7 +5,7 @@ colorFrom: purple
 colorTo: pink
 sdk: gradio
 sdk_version: 6.2.0
-python_version: 3.12
+python_version: "3.12"
 app_file: app.py
 short_description: Private Vietnamese music API using ACE-Step 1.5
 startup_duration_timeout: 30m
