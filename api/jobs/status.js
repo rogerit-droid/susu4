@@ -12,8 +12,8 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: 'jobId không hợp lệ.' });
   }
   const expected = kind === 'video'
-    ? sign(`${user.id}|video|${tier}|${id}`)
-    : sign(`${user.id}|${tier}|${id}`);
+    ? sign(user.id + '|video|' + tier + '|' + id)
+    : sign(user.id + '|' + tier + '|' + id);
   if (!safeEqual(mac, expected)) return res.status(403).json({ error: 'Job không thuộc tài khoản này.' });
 
   if (tier === 'p') {
@@ -25,5 +25,13 @@ module.exports = async (req, res) => {
   req.upstreamJobId = id;
   req.premium = tier === 'p';
   req.query.kind = kind;
-  return proxyStatus(req, res);
+
+  const wrapMediaUrl = kind === 'music' ? (mediaUrl => {
+    const exp = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
+    const sig = sign(user.id + '|music-audio|' + mediaUrl + '|' + exp);
+    const query = new URLSearchParams({ url: mediaUrl, uid: user.id, exp: String(exp), sig });
+    return '/api/music/download?' + query.toString();
+  }) : undefined;
+
+  return proxyStatus(req, res, { wrapMediaUrl });
 };
