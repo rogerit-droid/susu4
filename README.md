@@ -5,10 +5,9 @@ A free-first music and music-video workspace based on the original static projec
 ## Important: what is and is not free
 
 - Vercel hosts the web app and lightweight API proxy. It does **not** run ACE-Step or Wan model weights.
-- This project does not ship a free hosted inference endpoint. No stable, unlimited, high-quality free hosted endpoint can be promised.
-- Music generation now includes a native **ACE-Step 1.5 REST adapter**. Set `ACESTEP_API_URL` to the full `https://.../v1/music/generate` endpoint. The adapter maps prompt/style/lyrics/duration to ACE-Step fields, polls the documented `/v1/jobs/{job_id}` route automatically, and resolves `/v1/audio` result paths. The public Hugging Face Space documentation describes this API, but public availability, queue capacity and usage limits can change; it is not an unlimited SLA. The app does not automatically fall back to paid APIs.
+- The app now uses the public **ACE-Music/Ace-Step-v1.5 Hugging Face Space** as its default music backend: `https://ace-music-ace-step-v1-5.hf.space/v1/music/generate`. The Space is currently listed as Running on ZeroGPU and exposes the ACE-Step REST workflow (`POST /v1/music/generate`, `GET /v1/jobs/{job_id}`, `/v1/audio`). You can override it with `ACESTEP_API_URL`; `HF_TOKEN` (or `ACESTEP_API_KEY`) is optional and stays server-side. Hugging Face documents a daily ZeroGPU allowance of 2 minutes for unauthenticated users and 5 minutes for Free accounts; shared queues, cooldowns and actual compute time may restrict a render. This is a best-effort free demo, not a guaranteed SLA or unlimited endpoint. The app never switches to a paid music provider.
 - Video generation is wired to a **Wan-compatible endpoint** using `WAN_API_URL`. It remains disabled until configured. No paid video provider is called automatically.
-- The MV Composer is local browser processing: it combines a local audio file, user-provided images, title and optional lyrics. It does not create AI motion footage. It records WebM first and attempts MP4 H.264/AAC conversion through FFmpeg.wasm loaded from jsDelivr. If the browser, memory, CDN or codec prevents conversion, the WebM output remains available.
+- The MV Composer is local browser processing: it builds an ordered scene timeline from user-provided images and AI video clips, supports per-scene durations and reordering, overlays SRT/WebVTT timed captions (or fallback lyric lines), then records WebM and attempts MP4 H.264/AAC conversion through FFmpeg.wasm. Source video audio is muted; the selected music file is the output soundtrack. If MP4 conversion is unavailable, WebM remains available. Long 1080p songs are memory-intensive.
 - MP3/WAV export from the AI provider is not transcoded by the app. The provider must return an audio URL in a supported format. The app's local MV export is video output.
 
 ## Deploy to Vercel
@@ -20,8 +19,9 @@ A free-first music and music-video workspace based on the original static projec
 
 | Variable | Purpose |
 |---|---|
-| `ACESTEP_API_URL` | HTTPS endpoint that accepts the music JSON contract below |
-| `ACESTEP_API_KEY` | Optional server-side bearer token |
+| `ACESTEP_API_URL` | Optional override for the default ACE-Music Hugging Face Space; must be a full HTTPS `/v1/music/generate` URL |
+| `HF_TOKEN` | Optional Hugging Face read token for the user's own ZeroGPU quota (server-side only) |
+| `ACESTEP_API_KEY` | Optional alternate name for the provider bearer token |
 | `ACESTEP_STATUS_URL` | Optional HTTPS status endpoint for asynchronous music jobs |
 | `WAN_API_URL` | HTTPS endpoint that accepts the video JSON contract below |
 | `WAN_API_KEY` | Optional server-side bearer token |
@@ -33,7 +33,7 @@ Do not put provider keys in frontend code, `localStorage`, GitHub, or `.env` com
 
 ## Provider adapter contract
 
-Music uses a built-in ACE-Step 1.5 adapter. Video remains provider-neutral because hosted video APIs have different request contracts and genuinely free public inference capacity is not guaranteed. Configure a compatible video endpoint only after checking its current free quota and terms.
+Music uses a built-in ACE-Step 1.5 REST adapter with a public ZeroGPU Space default. Video remains provider-neutral because hosted APIs use different request contracts and genuinely free public inference capacity is not guaranteed. A current community ZeroGPU candidate, `zerogpu-aoti/wan2-2-fp8da-aoti-faster`, is image-to-video only and requires image upload through Gradio's queue API; it is not interchangeable with the current simple `WAN_API_URL` proxy. Direct adapter work is deferred until its queue/upload/result handling can be tested end-to-end. Do not enter a paid API endpoint unless you deliberately choose to do so.
 
 ### Music generation
 
