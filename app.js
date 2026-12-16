@@ -142,6 +142,103 @@
       els.videoDuration.value = '30'; els.videoMotion.value = 'medium'; els.videoNegative.value = ''; updateCounters();
     });
     els.videoGenerateBtn.addEventListener('click', handleGenerateVideo);
+    const ltxButton = $('hfLtxGenerateBtn');
+    if (ltxButton) ltxButton.addEventListener('click', handleFreeLtxGeneration);
+  }
+
+  async function handleFreeLtxGeneration() {
+    const button = $('hfLtxGenerateBtn');
+    const status = $('hfLtxStatus');
+    const resultBox = $('hfLtxResult');
+    const prompt = els.videoPrompt.value.trim();
+    if (!prompt) { status.textContent = 'Hãy nhập prompt video trước khi tạo.'; els.videoPrompt.focus(); return; }
+    if (prompt.length > 1000) { status.textContent = 'Prompt video tối đa 1000 ký tự.'; return; }
+
+    const duration = Math.max(1, Math.min(10, Number(els.videoDuration.value) || 3));
+    const imageFile = $('hfLtxImage')?.files?.[0] || null;
+    const ratio = els.videoRatio.value;
+    const presets = {
+      '16:9': [768, 512],
+      '9:16': [512, 768],
+      '1:1': [768, 768]
+    };
+    const [width, height] = presets[ratio] || presets['16:9'];
+    button.disabled = true;
+    resultBox.replaceChildren();
+    resultBox.classList.add('hidden');
+    status.textContent = 'Đang kết nối LTX-2.3 ZeroGPU công khai…';
+    try {
+      const { Client, handle_file } = await import('https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js');
+      const client = await Client.connect('Lightricks/LTX-2-3', { events: ['data', 'status'] });
+      const apiInfo = await client.view_api();
+      const endpointNames = Object.keys(apiInfo?.named_endpoints || {});
+      const endpoint = endpointNames.find(name => /generate_video/i.test(name)) || '/generate_video';
+      status.textContent = 'Đã kết nối. Đang gửi yêu cầu vào hàng đợi ZeroGPU…';
+      const imageInput = imageFile ? handle_file(imageFile) : null;
+      const submission = client.submit(endpoint, [
+        imageInput, prompt, duration, false, 10, true, height, width
+      ]);
+      let output = null;
+      for await (const message of submission) {
+        if (message.type === 'status') {
+          const stage = message.stage || 'queued';
+          const position = Number.isFinite(message.position) ? ' · vị trí hàng đợi ' + (message.position + 1) : '';
+          const eta = Number.isFinite(message.eta) ? ' · ETA ' + Math.ceil(message.eta) + ' giây' : '';
+          status.textContent = 'LTX-2.3: ' + stage + position + eta;
+        } else if (message.type === 'data') {
+          output = message.data;
+        }
+      }
+      const file = Array.isArray(output) ? output[0] : output;
+      let clipUrl = typeof file === 'string' ? file : (file?.url || file?.video?.url || null);
+      if (clipUrl && clipUrl.startsWith('/')) clipUrl = 'https://lightricks-ltx-2-3.hf.space' + clipUrl;
+      if (!clipUrl || !/^https?:\/\//i.test(clipUrl)) {
+        throw new Error('LTX không trả URL video hợp lệ. Mở Space để kiểm tra thông báo của provider.');
+      }
+
+      const heading = document.createElement('p');
+      heading.textContent = 'LTX-2.3 đã trả clip ' + duration.toFixed(1) + ' giây. Hãy thêm clip vào Composer hoặc tải file về.';
+      const preview = document.createElement('video');
+      preview.controls = true;
+      preview.preload = 'metadata';
+      preview.playsInline = true;
+      preview.src = clipUrl;
+      preview.style.cssText = 'display:block;width:100%;max-height:420px;border-radius:10px;background:#080811;margin:10px 0';
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const download = document.createElement('a');
+      download.href = clipUrl;
+      download.target = '_blank';
+      download.rel = 'noopener noreferrer';
+      download.textContent = 'Mở / tải clip MP4';
+      download.className = 'download-link';
+      download.style.display = 'inline-block';
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'btn-primary';
+      add.textContent = 'Thêm clip vào MV Composer';
+      add.addEventListener('click', async () => {
+        add.disabled = true;
+        try {
+          if (!window.SunoMVComposer?.addRemoteClip) throw new Error('Composer chưa sẵn sàng. Tải clip MP4 rồi nạp thủ công ở MV Composer.');
+          await window.SunoMVComposer.addRemoteClip(clipUrl, 'ltx-2-3-ai-clip.mp4');
+          status.textContent = 'Đã thêm clip vào danh sách phân cảnh MV Composer.';
+          showToast('Đã thêm clip LTX vào MV Composer.', 'success');
+        } catch (error) {
+          status.textContent = error.message || 'Không thể nhập clip trực tiếp. Hãy tải clip rồi nạp vào Composer.';
+          add.disabled = false;
+        }
+      });
+      actions.append(download, add);
+      resultBox.append(heading, preview, actions);
+      resultBox.classList.remove('hidden');
+      status.textContent = 'Hoàn tất. Clip được tạo từ Space công khai; hãy nhập vào Composer trước khi URL tạm hết hạn.';
+    } catch (error) {
+      console.error('LTX ZeroGPU error:', error);
+      status.textContent = 'Không tạo được clip LTX: ' + (error?.message || 'Lỗi provider hoặc hàng đợi').toString().slice(0, 500) + '. Bạn vẫn có thể mở Space LTX-2.3 để thử thủ công.';
+    } finally {
+      button.disabled = false;
+    }
   }
 
   // ---------- settings ----------
