@@ -1,4 +1,4 @@
-const { proxyGradioGenerate } = require('../_lib/gradio');
+const { proxyRestGenerate } = require('../_lib/acestep-rest');
 const { getUser, getPlan, sign } = require('../_lib/auth');
 
 module.exports = async (req, res) => {
@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
   const baseUrl = process.env[prefix + 'API_URL'] || process.env.ACESTEP_API_URL;
   const token = process.env.HF_TOKEN;
   const model = process.env[prefix + 'MODEL'] || process.env.ACESTEP_MODEL;
-  return proxyGradioGenerate(req, res, {
+  return proxyRestGenerate(req, res, {
     baseUrl, token, model,
     wrapJob: raw => {
       const encoded = Buffer.from(raw).toString('base64url');
