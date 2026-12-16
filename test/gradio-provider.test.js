@@ -211,4 +211,7 @@ test('private ACE-Step Space scaffold pins MIT source and requests only ZeroGPU'
   assert.match(deploy,/hardware="zero-a10g"/);
   assert.doesNotMatch(deploy,/hf_[A-Za-z0-9]{20,}/);
   assert.match(readme,/ACE-Step 1\.5/);
+  const requirements=read('hf-space-acestep/requirements.txt');
+  assert.match(readme,/python_version: "3\.12"/);
+  assert.doesNotMatch(requirements,/^\s*(spaces|gradio|huggingface[-_]hub)\s*(?:[<=>~!]|$)/mi);
 });
