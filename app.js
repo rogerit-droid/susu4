@@ -433,9 +433,13 @@
     try { return JSON.parse(text); } catch { return { raw: text }; }
   }
   function extractError(data, status) {
-    if (!data) return 'HTTP ' + status;
-    if (typeof data === 'string') return data;
-    return data.error?.message || data.error || data.message || data.detail || ('HTTP ' + status);
+    if (data === null || data === undefined) return 'Máy chủ trả về phản hồi rỗng (null). HTTP ' + status;
+    if (typeof data === 'string') return data.trim() && data.trim() !== 'null' ? data : 'Máy chủ trả về lỗi không có nội dung (null). HTTP ' + status;
+    const value = data.error?.message || data.error || data.message || data.detail;
+    if (value === null || value === undefined || value === '' || value === 'null') {
+      return data.raw ? 'Phản hồi máy chủ không hợp lệ: ' + String(data.raw).slice(0, 240) : 'Máy chủ không cung cấp nội dung lỗi. HTTP ' + status;
+    }
+    return typeof value === 'string' ? value : JSON.stringify(value);
   }
   function extractMediaUrl(data) {
     if (!data) return null;
