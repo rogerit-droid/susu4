@@ -20,9 +20,11 @@ A free-first music and music-video workspace based on the original static projec
 
 | Variable | Purpose |
 |---|---|
-| `ACESTEP_API_URL` | HTTPS endpoint that accepts the music JSON contract below |
-| `ACESTEP_API_KEY` | Optional server-side bearer token |
-| `ACESTEP_STATUS_URL` | Optional HTTPS status endpoint for asynchronous music jobs |
+| `ACESTEP_API_URL` | HTTPS base URL of the ACE-Step Hugging Face Space (no `/generate` suffix) |
+| `HF_TOKEN` | Hugging Face token, server-side only; never expose it in browser code |
+| `SUPABASE_URL` | Existing Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Existing server-only Supabase service role key |
+| `SUPABASE_STORAGE_BUCKET` | Optional private audio bucket; defaults to `suno-audio` |
 | `WAN_API_URL` | HTTPS endpoint that accepts the video JSON contract below |
 | `WAN_API_KEY` | Optional server-side bearer token |
 | `WAN_STATUS_URL` | Optional HTTPS status endpoint for asynchronous video jobs |
@@ -31,40 +33,21 @@ A free-first music and music-video workspace based on the original static projec
 
 Do not put provider keys in frontend code, `localStorage`, GitHub, or `.env` committed to the repository. `.env.example` contains placeholders only.
 
-## Provider adapter contract
+## ACE-Step 1.5 Gradio Queue adapter
 
-The API routes are deliberately provider-neutral. They do not assume that every ACE-Step or Wan deployment exposes the same HTTP interface. Configure a small adapter/wrapper endpoint that translates the incoming JSON into the specific model API you run.
+The app does not POST the browser prompt to a generic `/generate` REST endpoint. The server discovers the running Space's Gradio API schema at `/gradio_api/info`, submits a queued task to `/gradio_api/call/{api_name}`, and polls its Server-Sent Events stream. The Hugging Face token is used only by Vercel server functions.
 
-### Music generation
+Set `ACESTEP_API_URL` to the Space root, for example:
 
-`POST /api/music/generate` forwards the prompt payload to `ACESTEP_API_URL`:
-
-```json
-{
-  "prompt": "Vietnamese cinematic pop ballad, warm female vocal",
-  "title": "Rainy Night",
-  "lyrics": "[Verse 1]...",
-  "style": "pop, ballad",
-  "duration": 180,
-  "vocal": "female",
-  "tempo": 3,
-  "instrumental": false
-}
+```text
+https://ace-music-ace-step-v1-5.hf.space
 ```
 
-The configured provider should respond with either an immediate media URL:
+Do not append `/generate`, `/v1/music/generate`, or a Gradio API path to this environment variable. The adapter discovers the public generation endpoint and maps prompt, lyrics, duration, model, and supported options from the Gradio schema. If the Space schema does not expose a compatible endpoint, the request fails with an actionable diagnostic instead of silently reporting success.
 
-```json
-{ "audio_url": "https://provider.example/result.mp3" }
-```
+When generation completes, the adapter retrieves the audio from the same Space host, validates the MP3 signature, stores it in a private Supabase Storage bucket under the authenticated user's path, and returns a seven-day signed download URL. Non-MP3 output is rejected; it is never renamed to `.mp3` without transcoding.
 
-or an asynchronous job identifier:
-
-```json
-{ "job_id": "job-123", "status": "queued" }
-```
-
-For async jobs, configure `ACESTEP_STATUS_URL`. The app polls it as `GET <ACESTEP_STATUS_URL>?job_id=job-123`. The response should include `{ "status": "processing" }` until complete, then `{ "status": "completed", "audio_url": "https://..." }` (or `url`).
+The public Hugging Face ZeroGPU Space is quota-limited and may sleep or reject requests. `HF_TOKEN` authenticates the server-side request but does not guarantee unlimited GPU capacity. The adapter's live endpoint schema, quota availability, and end-to-end MP3 upload/download must be tested before Production acceptance.
 
 ### Video generation
 
