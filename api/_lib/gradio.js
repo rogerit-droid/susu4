@@ -117,7 +117,7 @@ function findAudio(value, baseUrl) {
     if (typeof candidate !== 'string' || !candidate.trim()) return null;
     const path = candidate.trim();
     if (/^data:audio\\//i.test(path)) return null; // Storage uploader requires a same-Space URL.
-    if (/^https:\\/\\//i.test(path)) {
+    if (/^https:\/\//i.test(path)) {
       try {
         const parsed = new URL(path);
         if (parsed.protocol !== 'https:' || parsed.hostname !== base.hostname) return null;
