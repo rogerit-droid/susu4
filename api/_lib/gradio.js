@@ -110,22 +110,31 @@ function parseSse(raw) {
   return events;
 }
 function findAudio(value, baseUrl) {
-  const audioPath = candidate => {
+  const base = new URL(baseUrl);
+  const audioMime = mime => /^audio\\//i.test(String(mime || ''));
+  const audioExtension = name => /\\.(mp3|wav|flac|ogg|opus)(?:[?#]|$)/i.test(String(name || ''));
+  const audioPath = (candidate, mime, filename) => {
     if (typeof candidate !== 'string' || !candidate.trim()) return null;
     const path = candidate.trim();
-    if (/^https:\/\//i.test(path)) {
+    if (/^data:audio\\//i.test(path)) return null; // Storage uploader requires a same-Space URL.
+    if (/^https:\\/\\//i.test(path)) {
       try {
         const parsed = new URL(path);
-        return /\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(parsed.pathname) ? parsed.toString() : null;
+        if (parsed.protocol !== 'https:' || parsed.hostname !== base.hostname) return null;
+        return audioMime(mime) || audioExtension(parsed.pathname) || audioExtension(filename)
+          ? parsed.toString() : null;
       } catch { return null; }
     }
-    if (/^data:audio\//i.test(path)) return path;
-    // Gradio Audio outputs may be returned as a bare /tmp path, a file URL,
-    // or a FileData.value string rather than FileData.path.
-    if (/\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(path) || path.startsWith('/tmp/')) {
-      if (path.startsWith('/gradio_api/file=') || path.startsWith('/file=')) return new URL(path, baseUrl).toString();
-      if (path.startsWith('/')) return new URL('/gradio_api/file=' + encodeURIComponent(path), baseUrl).toString();
+    if (path.startsWith('/')) {
+      if (path.startsWith('/gradio_api/file=') || path.startsWith('/file=')) {
+        return audioMime(mime) || audioExtension(path) || audioExtension(filename)
+          ? new URL(path, base).toString() : null;
+      }
+      if (audioExtension(path) || path.startsWith('/tmp/') && (audioMime(mime) || audioExtension(filename))) {
+        return new URL('/gradio_api/file=' + encodeURIComponent(path), base).toString();
+      }
     }
+    if (audioExtension(path)) return new URL('/gradio_api/file=' + encodeURIComponent(path), base).toString();
     return null;
   };
   if (Array.isArray(value)) {
@@ -134,18 +143,19 @@ function findAudio(value, baseUrl) {
       if (found) return found;
     }
   } else if (value && typeof value === 'object') {
-    const mime = String(value.mime_type || value.mimeType || value.content_type || '').toLowerCase();
-    const candidates = [value.url, value.path, value.name, value.value, value.file, value.audio, value.video];
+    const mime = value.mime_type || value.mimeType || value.content_type || value.contentType;
+    const filename = value.orig_name || value.name || value.filename || value.file_name || '';
+    const candidates = [value.url, value.path, value.value, value.file, value.audio, value.video, value.name];
     for (const candidate of candidates) {
-      const found = audioPath(candidate);
-      if (found && (mime.includes('audio') || /\.(mp3|wav|flac|ogg|opus)(\?|$)/i.test(String(candidate)) || String(candidate).startsWith('/tmp/'))) return found;
+      const found = audioPath(candidate, mime, filename);
+      if (found) return found;
     }
     for (const child of Object.values(value)) {
       const found = findAudio(child, baseUrl);
       if (found) return found;
     }
   } else if (typeof value === 'string') {
-    return audioPath(value);
+    return audioPath(value, '', '');
   }
   return null;
 }
