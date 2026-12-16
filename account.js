@@ -1,4 +1,4 @@
-(async () => {
+window.__accountReady = (async () => {
   const box = document.createElement('details');
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:999;max-width:300px;max-height:80vh;overflow:auto;padding:10px 14px;border-radius:12px;background:#17151f;color:#fff;border:1px solid #555;font-size:14px';
   box.innerHTML = '<summary>👤 Tài khoản</summary><div></div>';
