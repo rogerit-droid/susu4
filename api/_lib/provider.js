@@ -89,7 +89,13 @@ async function proxyStatus(req, res) {
   if (!jobId || jobId.length > 200) return send(res, 400, { error: 'jobId không hợp lệ.' });
   let statusUrl = kind === 'music' ? process.env.ACESTEP_STATUS_URL : process.env.WAN_STATUS_URL;
   let key = kind === 'music' ? process.env.ACESTEP_API_KEY : process.env.WAN_API_KEY;
-  if (req.premium) { statusUrl = process.env.ACESTEP_PREMIUM_STATUS_URL; key = process.env.ACESTEP_PREMIUM_API_KEY; }
+  if (req.premium && kind === 'music') {
+    statusUrl = process.env.ACESTEP_PREMIUM_STATUS_URL;
+    key = process.env.ACESTEP_PREMIUM_API_KEY;
+  } else if (req.premium && kind === 'video') {
+    statusUrl = process.env.WAN_PREMIUM_STATUS_URL;
+    key = process.env.WAN_PREMIUM_API_KEY;
+  }
   if (!statusUrl || !isAllowedUrl(statusUrl)) return send(res, 503, { error: 'Provider chưa cấu hình status endpoint HTTPS.' });
   const u = new URL(statusUrl); u.searchParams.set('job_id', req.upstreamJobId || jobId);
   try {
