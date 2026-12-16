@@ -19,6 +19,9 @@ Write-Host ''
 & $PY.Source -m pip install --upgrade huggingface_hub
 if ($LASTEXITCODE -ne 0) { throw 'Could not install huggingface_hub / the HF CLI.' }
 
+$SCRIPTS = & $PY.Source -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+if ($SCRIPTS -and ($env:PATH -notlike "*$SCRIPTS*")) { $env:PATH = "$SCRIPTS;$env:PATH" }
+
 $HF = Get-Command hf -ErrorAction SilentlyContinue
 if (-not $HF) {
     throw 'The hf command is not on PATH. Close and reopen PowerShell, then run: hf auth login'
