@@ -31,17 +31,21 @@ async function submit(req, res, options) {
   const instrumental = Boolean(input.instrumental || String(input.vocal || '').toLowerCase() === 'instrumental');
   const model = modelFor(input, options.premium);
   const duration = Math.max(10, Math.min(360, Number(input.duration) || 120));
+  const customMode = Boolean(lyrics);
   const body = {
     model,
-    customMode: Boolean(lyrics),
+    customMode,
     instrumental,
-    title: text(input.title, 'AI Generated Song').slice(0, 80),
-    style: text(input.style || input.tags).slice(0, 1000),
-    duration
+    prompt: (customMode && !instrumental ? lyrics : prompt).slice(0, 5000)
   };
-  if (lyrics && !instrumental) body.lyrics = lyrics.slice(0, 5000);
-  else body.prompt = prompt.slice(0, 5000);
-  if (instrumental) body.lyrics = '';
+  if (customMode) {
+    body.title = text(input.title, 'AI Generated Song').slice(0, 80);
+    body.style = text(input.style || input.tags, 'pop').slice(0, 1000) || 'pop';
+    body.duration = duration;
+  }
+  const vocal = String(input.vocal || '').toLowerCase();
+  if (vocal === 'female') body.vocalGender = 'f';
+  if (vocal === 'male') body.vocalGender = 'm';
   try {
     const result = await requestJson(BASE + '/generate', {
       method: 'POST',
@@ -64,7 +68,7 @@ function audioFrom(data) {
   const items = data && data.data && data.data.response && data.data.response.sunoData;
   if (!Array.isArray(items) || !items.length) return null;
   for (const item of items) {
-    const candidate = item && (item.audio_url || item.stream_audio_url);
+    const candidate = item && (item.audio_url || item.audioUrl || item.stream_audio_url || item.streamAudioUrl);
     if (typeof candidate === 'string') {
       try {
         const url = new URL(candidate);
