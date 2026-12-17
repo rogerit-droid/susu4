@@ -49,7 +49,12 @@ window.__accountReady = (async () => {
       act('Quên mật khẩu', () => sb.auth.resetPasswordForEmail(email.value, { redirectTo: location.origin }), 'Đã gửi email khôi phục.', [email]);
       return;
     }
-    const me = await (await window.fetch('/api/account')).json();
+    const accountResponse = await window.fetch('/api/account');
+    const me = await accountResponse.json().catch(() => ({}));
+    if (!accountResponse.ok) {
+      const reference = me.requestId ? ` (Mã hỗ trợ: ${me.requestId})` : '';
+      return say((me.error || 'Không tải được tài khoản.') + reference);
+    }
     if (!me.plan) return say(me.error || 'Không tải được tài khoản.');
     say(me.email);
     say({ free: 'Gói Free', trial: 'Dùng thử Premium', premium: 'Premium' }[me.plan.tier] + (me.plan.until ? ` đến ${new Date(me.plan.until).toLocaleDateString('vi-VN')}` : ''));
