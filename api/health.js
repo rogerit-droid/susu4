@@ -1,5 +1,6 @@
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  const apiBoxConfigured = Boolean(process.env.API_BOX_API_KEY);
   let spaceUrl = null;
   try {
     const parsed = new URL(process.env.ACESTEP_API_URL || '');
@@ -11,7 +12,7 @@ module.exports = async (req, res) => {
   } catch {}
   const configured = Boolean(spaceUrl && process.env.HF_TOKEN);
   let spaceReachable = null, gradioApiAvailable = null, endpointCount = 0, diagnostic = null;
-  if (configured) {
+  if (!apiBoxConfigured && configured) {
     try {
       const headers = {
         Accept: 'application/json',
@@ -37,21 +38,24 @@ module.exports = async (req, res) => {
     }
   }
   res.setHeader('Cache-Control', 'no-store');
+  const provider = apiBoxConfigured ? 'api-box' : (configured ? 'gradio' : 'not-configured');
   return res.status(200).json({
     ok: true,
     app: 'Suno Like Studio V2',
-    musicConfigured: configured,
-    musicProtocol: configured ? 'gradio' : 'not-configured',
+    musicConfigured: apiBoxConfigured || configured,
+    musicProtocol: provider,
+    apiBoxConfigured,
     spaceReachable,
     gradioApiAvailable,
     gradioEndpointCount: endpointCount,
     diagnostic,
-    music: !configured ? 'missing-space-url-or-hf-token' :
-      (gradioApiAvailable ? 'gradio-api-ready' : 'gradio-space-not-ready'),
-    message: !configured
-      ? 'Kiểm tra ACESTEP_API_URL và HF_TOKEN trong Vercel Production.'
-      : (gradioApiAvailable
-        ? 'Đã kết nối Gradio API của ACE-Step Space. Cần chạy thử một job để xác minh MP3.'
-        : 'Không đọc được Gradio API info. Kiểm tra Space đang Running, quyền truy cập và HF_TOKEN.')
+    music: apiBoxConfigured ? 'api-box-ready' : (!configured ? 'missing-provider-configuration' : (gradioApiAvailable ? 'gradio-api-ready' : 'gradio-space-not-ready')),
+    message: apiBoxConfigured
+      ? 'Đã cấu hình API.box phía máy chủ. Cần chạy thử một job để xác minh MP3.'
+      : (!configured
+        ? 'Cấu hình API_BOX_API_KEY hoặc ACESTEP_API_URL và HF_TOKEN trong Vercel.'
+        : (gradioApiAvailable
+          ? 'Đã kết nối Gradio API của ACE-Step Space. Cần chạy thử một job để xác minh MP3.'
+          : 'Không đọc được Gradio API info. Kiểm tra Space đang Running, quyền truy cập và HF_TOKEN.'))
   });
 };
