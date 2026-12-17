@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    const [plan] = await Promise.all([getPlan(user.id)]);
+    const plan = await getPlan(user.id);
     const wallet = lots.reduce((sum, lot) => sum + Number(lot.credits_remaining || 0), 0);
     return res.status(200).json({
       email: user.email,
