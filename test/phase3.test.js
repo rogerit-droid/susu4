@@ -13,6 +13,7 @@ test('tạo nhạc yêu cầu đăng nhập', async () => {
 });
 test('khóa sb_secret_ không gửi qua Authorization', async () => {
   const { db } = require('../api/_lib/auth');
+  process.env.SUPABASE_URL = 'https://test.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_x';
   const old = global.fetch;
   let headers;
