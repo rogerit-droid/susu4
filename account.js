@@ -58,14 +58,16 @@ window.__accountReady = (async () => {
     if (me.plan.tier !== 'free') sel.append(new Option('Model Premium', 'premium'));
     else tier = 'free';
     sel.value = tier; sel.onchange = () => { tier = sel.value; };
-    if (me.price) el('button', { textContent: `Mua 30 ngày: ${me.price.toLocaleString('vi-VN')}đ`, onclick: async () => {
-      const o = await (await window.fetch('/api/account', { method: 'POST' })).json();
+    say(`Số dư Credits: ${Number(me.wallet || 0).toLocaleString('vi-VN')}`);
+    (me.plans || []).forEach(p => el('button', { textContent: `${p.name}: ${p.amount.toLocaleString('vi-VN')}đ · ${p.credits.toLocaleString('vi-VN')} Credits / 30 ngày`, onclick: async () => {
+      const o = await (await window.fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planCode: p.code }) })).json();
       if (o.error) return say(o.error);
       el('img', { src: o.qr, alt: 'QR thanh toán', width: 260 });
+      say(`Gói: ${o.plan} · ${o.amount.toLocaleString('vi-VN')}đ · ${o.credits.toLocaleString('vi-VN')} Credits`);
       say(`Nội dung chuyển khoản: ${o.code}`);
       el('button', { textContent: 'Tôi đã chuyển, kiểm tra lại', onclick: () => render() });
-    } });
-    me.orders.forEach(o => say(`${new Date(o.created_at).toLocaleDateString('vi-VN')} · ${o.amount.toLocaleString('vi-VN')}đ · ${o.code}`));
+    } }));
+    me.orders.forEach(o => say(`${new Date(o.created_at).toLocaleDateString('vi-VN')} · ${o.plan_code || 'Premium'} · ${o.amount.toLocaleString('vi-VN')}đ · ${Number(o.credits || 0).toLocaleString('vi-VN')} Credits · ${o.code}`));
     el('button', { textContent: 'Đăng xuất', onclick: () => sb.auth.signOut() });
   }
   sb.auth.onAuthStateChange(event => setTimeout(() => event !== 'TOKEN_REFRESHED' && render(event === 'PASSWORD_RECOVERY')));
