@@ -32,7 +32,7 @@ async function db(path, opts = {}) {
       code: payload.code || 'SUPABASE_REST_ERROR',
       status: response.status,
       details: String(payload.message || payload.details || raw || '').slice(0, 500),
-      endpoint: String(path).split('?')[0]
+      endpoint: `/rest/v1/${String(path).split('?')[0]}`
     });
   }
   const body = await response.text();
