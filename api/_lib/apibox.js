@@ -34,6 +34,7 @@ async function submit(req, res, options) {
   const customMode = Boolean(lyrics);
   const body = {
     model,
+    callBackUrl: options.callbackUrl,
     customMode,
     instrumental,
     prompt: (customMode && !instrumental ? lyrics : prompt).slice(0, 5000)
