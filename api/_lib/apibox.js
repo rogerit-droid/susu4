@@ -88,7 +88,7 @@ async function status(req, res, options) {
     }, 'API.box status');
     const state = String(result.data && result.data.status || '').toUpperCase();
     const audio = audioFrom(result);
-    if (state === 'SUCCESS' && audio) {
+    if (['SUCCESS', 'FIRST_SUCCESS'].includes(state) && audio) {
       return send(res, 200, { status: 'completed', url: audio.url, audio_url: audio.url, title: audio.title, audio_id: audio.audioId, duration: audio.duration, provider: 'API.box' });
     }
     if (['CREATE_TASK_FAILED', 'GENERATE_AUDIO_FAILED', 'CALLBACK_EXCEPTION', 'SENSITIVE_WORD_ERROR'].includes(state)) {
