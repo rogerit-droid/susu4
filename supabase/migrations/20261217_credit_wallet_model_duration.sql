@@ -115,6 +115,9 @@ begin
   if r.status <> 'reserved' then return r.status; end if;
   if p_success then
     update credit_reservations set status='consumed',completed_at=now() where id=p_request_id;
+    insert into credit_ledger(user_id,lot_id,event_type,amount,reference,model,duration_seconds)
+      values(p_user_id,null,'consume',0,p_request_id::text,r.model,r.duration_seconds)
+      on conflict do nothing;
     return 'consumed';
   end if;
   -- Refund as a new 30-day lot, preserving the original amount and an auditable reference.
