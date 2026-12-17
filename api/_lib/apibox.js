@@ -3,8 +3,8 @@ const BASE = 'https://apibox.erweima.ai/api/v1';
 function send(res, status, body) {
   return res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').send(JSON.stringify(body));
 }
-function text(value, fallback = '') {
-  return typeof value === 'string' ? value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 1000) : fallback;
+function text(value, fallback = '', maxLength = 1000) {
+  return typeof value === 'string' ? value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, maxLength) : fallback;
 }
 function modelFor(payload, premium) {
   const requested = String(payload.model || '').toUpperCase();
