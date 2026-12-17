@@ -26,7 +26,7 @@ function mockAccountFetch({ failOrders = false } = {}) {
       return { ok: true, status: 200, json: async () => ({ id: 'user-1', email: 'test@example.com' }) };
     }
     if (String(url).includes('/rest/v1/orders?')) {
-      if (failOrders) {
+      if (failOrders && String(url).includes('plan_code')) {
         return {
           ok: false,
           status: 400,
@@ -92,4 +92,23 @@ test('database failure returns a support request id without leaking database det
   assert.equal(errors.length, 1);
   assert.equal(errors[0][1].code, '42703');
   assert.equal(errors[0][1].endpoint, '/rest/v1/orders');
+});
+
+test('legacy orders schema still allows account and Premium package display', async () => {
+  mockAccountFetch({ failOrders: true });
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    const res = responseMock();
+    await account({ method: 'GET', headers: { authorization: 'Bearer test-access-token' } }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.plans.map(plan => plan.code), ['BASIC', 'PLUS', 'PRO']);
+    assert.deepEqual(res.body.orders, []);
+    assert.equal(warnings.length, 1);
+    assert.equal(warnings[0][1].code, '42703');
+  } finally {
+    console.warn = originalWarn;
+  }
 });
