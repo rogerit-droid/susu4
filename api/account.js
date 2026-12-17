@@ -63,7 +63,23 @@ module.exports = async (req, res) => {
       });
     }
 
-    const orders = await db(`orders?user_id=eq.${encodeURIComponent(user.id)}&status=eq.paid&select=code,amount,plan_code,credits,created_at&order=created_at.desc&limit=10`);
+    let orders;
+    try {
+      orders = await db(`orders?user_id=eq.${encodeURIComponent(user.id)}&status=eq.paid&select=code,amount,plan_code,credits,created_at&order=created_at.desc&limit=10`);
+    } catch (error) {
+      // Keep account access and Premium package display available while an older
+      // Preview database is being migrated. Payment creation still requires the
+      // wallet columns and will return a clear schema error if they are absent.
+      const missingPlanCode = error?.code === '42703'
+        && /orders\.plan_code|column .*plan_code/i.test(String(error?.details || error?.message || ''));
+      if (!missingPlanCode) throw error;
+      console.warn('[api/account] legacy orders schema detected; apply credit wallet migration', {
+        code: error.code,
+        endpoint: error.endpoint
+      });
+      const legacyOrders = await db(`orders?user_id=eq.${encodeURIComponent(user.id)}&status=eq.paid&select=code,amount,created_at&order=created_at.desc&limit=10`);
+      orders = legacyOrders.map(order => ({ ...order, plan_code: null, credits: 0 }));
+    }
     const lots = await db(`credit_lots?user_id=eq.${encodeURIComponent(user.id)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=credits_remaining,expires_at&credits_remaining=gt.0`);
     if (!Array.isArray(orders) || !Array.isArray(lots)) {
       throw Object.assign(new Error('Supabase returned an unexpected account data shape'), {
