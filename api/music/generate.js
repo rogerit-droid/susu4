@@ -21,8 +21,10 @@ module.exports = async (req, res) => {
   };
 
   // API.box is the primary music provider when its server-side key is configured.
-  // Keep the existing ACE-Step/Gradio path as a backwards-compatible fallback.
+  // Validate before reserving credits; keep ACE-Step/Gradio fallback unchanged.
   if (process.env.API_BOX_API_KEY) {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    if (!String(req.body?.prompt || '').trim()) return res.status(400).json({ error: 'Vui lòng nhập mô tả bài hát.' });
     const deploymentHost = process.env.VERCEL_URL;
     const callbackOrigin = deploymentHost ? 'https://' + deploymentHost : (process.env.PUBLIC_APP_URL || 'https://susofive.vercel.app');
     const callbackBase = callbackOrigin.endsWith('/') ? callbackOrigin.slice(0, -1) : callbackOrigin;
