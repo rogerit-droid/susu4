@@ -1,4 +1,5 @@
 const { proxyGradioStatus } = require('../_lib/gradio');
+const { status: apiBoxStatus } = require('../_lib/apibox');
 const { proxyStatus } = require('../_lib/provider');
 const { getUser, sign, safeEqual } = require('../_lib/auth');
 
@@ -15,7 +16,14 @@ module.exports = async (req, res) => {
   }
   let job;
   try { job = Buffer.from(encoded, 'base64url').toString('utf8'); JSON.parse(job); }
-  catch { return res.status(400).json({ error: 'Gradio job ID không hợp lệ.' }); }
+  catch { return res.status(400).json({ error: 'Job ID không hợp lệ.' }); }
+
+  let parsed;
+  try { parsed = JSON.parse(job); } catch { parsed = null; }
+  if (parsed && parsed.provider === 'apibox') {
+    if (!process.env.API_BOX_API_KEY) return res.status(503).json({ status: 'failed', error: 'Thiếu API_BOX_API_KEY trong môi trường máy chủ Vercel.' });
+    return apiBoxStatus(req, res, { apiKey: process.env.API_BOX_API_KEY, taskId: parsed.taskId });
+  }
 
   const prefix = tier === 'p' ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
   return proxyGradioStatus(req, res, {
