@@ -25,9 +25,9 @@ async function submit(req, res, options) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   if (!options.apiKey) return send(res, 503, { error: 'Thiếu API_BOX_API_KEY trong môi trường máy chủ Vercel.' });
   const input = req.body || {};
-  const prompt = text(input.prompt);
+  const prompt = text(input.prompt, '', 5000);
   if (!prompt) return send(res, 400, { error: 'Vui lòng nhập mô tả bài hát.' });
-  const lyrics = text(input.lyrics, '');
+  const lyrics = text(input.lyrics, '', 5000);
   const instrumental = Boolean(input.instrumental || String(input.vocal || '').toLowerCase() === 'instrumental');
   const model = modelFor(input, options.premium);
   const duration = Math.max(10, Math.min(360, Number(input.duration) || 120));
@@ -39,7 +39,7 @@ async function submit(req, res, options) {
     prompt: (customMode && !instrumental ? lyrics : prompt).slice(0, 5000)
   };
   if (customMode) {
-    body.title = text(input.title, 'AI Generated Song').slice(0, 80);
+    body.title = text(input.title, 'AI Generated Song', 80);
     body.style = text(input.style || input.tags, 'pop').slice(0, 1000) || 'pop';
     body.duration = duration;
   }
