@@ -13,7 +13,7 @@ async function db(path, opts = {}) {
   if (!baseUrl || !key) {
     throw httpError('Supabase server credentials are not configured', {
       code: 'SUPABASE_SERVER_CONFIG_MISSING',
-      endpoint: String(path).split('?')[0]
+      endpoint: `/rest/v1/${String(path).split('?')[0]}`
     });
   }
 
