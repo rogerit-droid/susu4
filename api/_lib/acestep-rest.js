@@ -10,7 +10,7 @@ function headers(token, extra = {}) {
 }
 function safeText(value, fallback) {
   if (typeof value !== 'string' || !value.trim()) return fallback;
-  return value.replace(/[\r\n\t]+/g, ' ').slice(0, 500);
+  return value.replace(/[\\r\\n\\t]+/g, ' ').slice(0, 500);
 }
 async function jsonResponse(response, label) {
   const raw = await response.text();
