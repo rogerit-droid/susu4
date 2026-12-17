@@ -62,7 +62,6 @@ async function submit(req, res, options) {
       model
     });
   } catch (error) {
-    if (typeof options.refundCredits === 'function') await options.refundCredits().catch(() => null);
     return send(res, 502, { error: text(error.message, 'Không thể gửi yêu cầu đến API.box.'), provider: 'API.box' });
   }
 }
@@ -91,11 +90,9 @@ async function status(req, res, options) {
     const state = String(result.data && result.data.status || '').toUpperCase();
     const audio = audioFrom(result);
     if (['SUCCESS', 'FIRST_SUCCESS'].includes(state) && audio) {
-      if (typeof options.onTerminal === 'function') await options.onTerminal(true);
       return send(res, 200, { status: 'completed', url: audio.url, audio_url: audio.url, title: audio.title, audio_id: audio.audioId, duration: audio.duration, provider: 'API.box' });
     }
     if (['CREATE_TASK_FAILED', 'GENERATE_AUDIO_FAILED', 'CALLBACK_EXCEPTION', 'SENSITIVE_WORD_ERROR'].includes(state)) {
-      if (typeof options.onTerminal === 'function') await options.onTerminal(false);
       return send(res, 200, { status: 'failed', error: text(result.data && (result.data.errorMessage || result.data.msg) || result.msg, 'API.box báo tác vụ thất bại: ' + state) });
     }
     return send(res, 200, { status: 'processing', provider: 'API.box', stage: state || 'PENDING' });
