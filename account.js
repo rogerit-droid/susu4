@@ -45,7 +45,7 @@ window.__accountReady = (async () => {
       const cred = () => ({ email: email.value, password: pw.value });
       act('Đăng nhập với Google', () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } }), 'Đang chuyển tới Google...');
       act('Đăng nhập', () => sb.auth.signInWithPassword(cred()), '', [email, pw]);
-      act('Đăng ký', () => sb.auth.signUp(cred()), 'Hãy kiểm tra email để xác nhận.', [email, pw]);
+      act('Đăng ký', () => sb.auth.signUp({ ...cred(), options: { emailRedirectTo: location.origin } }), 'Hãy kiểm tra email để xác nhận.', [email, pw]);
       act('Quên mật khẩu', () => sb.auth.resetPasswordForEmail(email.value, { redirectTo: location.origin }), 'Đã gửi email khôi phục.', [email]);
       return;
     }
