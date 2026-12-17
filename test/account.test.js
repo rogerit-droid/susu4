@@ -18,7 +18,7 @@ function responseMock() {
   };
 }
 
-function mockAccountFetch({ failOrders = false } = {}) {
+function mockAccountFetch({ failOrders = false, failLegacyOrders = false } = {}) {
   const calls = [];
   global.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
@@ -26,7 +26,7 @@ function mockAccountFetch({ failOrders = false } = {}) {
       return { ok: true, status: 200, json: async () => ({ id: 'user-1', email: 'test@example.com' }) };
     }
     if (String(url).includes('/rest/v1/orders?')) {
-      if (failOrders && String(url).includes('plan_code')) {
+      if ((failOrders && String(url).includes('plan_code')) || (failLegacyOrders && !String(url).includes('plan_code'))) {
         return {
           ok: false,
           status: 400,
@@ -79,7 +79,7 @@ test('authenticated account returns all three Premium packages', async () => {
 });
 
 test('database failure returns a support request id without leaking database details', async () => {
-  mockAccountFetch({ failOrders: true });
+  mockAccountFetch({ failOrders: true, failLegacyOrders: true });
   const errors = [];
   console.error = (...args) => errors.push(args);
   const res = responseMock();
