@@ -11,7 +11,7 @@ test('limits free users to V6_MINI and assigns V6 to Premium', () => {
 
 test('extracts the HTTPS MP3 URL from API.box successful record payload', () => {
   const audio = audioFrom({ data: { response: { sunoData: [
-    { id: 'audio-1', title: 'Test Song', audio_url: 'https://cdn.example.com/song.mp3', duration: 32 }
+    { id: 'audio-1', title: 'Test Song', audioUrl: 'https://cdn.example.com/song.mp3', duration: 32 }
   ] } } });
   assert.equal(audio.url, 'https://cdn.example.com/song.mp3');
   assert.equal(audio.title, 'Test Song');
@@ -21,6 +21,6 @@ test('extracts the HTTPS MP3 URL from API.box successful record payload', () => 
 
 test('rejects non-HTTPS audio URLs', () => {
   assert.equal(audioFrom({ data: { response: { sunoData: [
-    { audio_url: 'http://example.com/song.mp3' }
+    { audioUrl: 'http://example.com/song.mp3' }
   ] } } }), null);
 });
