@@ -20,7 +20,9 @@ module.exports = async (req, res) => {
   // API.box is the primary music provider when its server-side key is configured.
   // Keep the existing ACE-Step/Gradio path as a backwards-compatible fallback.
   if (process.env.API_BOX_API_KEY) {
-    return submitApiBox(req, res, { apiKey: process.env.API_BOX_API_KEY, premium, wrapJob });
+    const deploymentHost = process.env.VERCEL_URL;
+    const callbackOrigin = deploymentHost ? 'https://' + deploymentHost : (process.env.PUBLIC_APP_URL || 'https://susofive.vercel.app');
+    return submitApiBox(req, res, { apiKey: process.env.API_BOX_API_KEY, premium, wrapJob, callbackUrl: callbackOrigin.replace(/\\/$/, '') + '/api/music/callback' });
   }
 
   const prefix = premium ? 'ACESTEP_PREMIUM_' : 'ACESTEP_';
