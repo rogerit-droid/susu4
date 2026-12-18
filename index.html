@@ -133,8 +133,8 @@
             <div class="field-row">
               <div class="field">
                 <label for="musicDuration">Thời lượng nhạc (giây)</label>
-                <input id="musicDuration" type="number" min="1" step="1" value="180" inputmode="numeric" placeholder="Ví dụ: 240" />
-                <small class="muted">Không giới hạn ở giao diện. Thời lượng thực tế tùy model/provider.</small>
+                <input id="musicDuration" type="number" min="10" max="360" step="1" value="120" inputmode="numeric" placeholder="Ví dụ: 120" />
+                <small class="muted">10–360 giây. Thời lượng thực tế tùy provider/model.</small>
               </div>
               <div class="field">
                 <label for="musicVocal">Giọng hát</label>
@@ -145,6 +145,16 @@
                   <option value="instrumental">Không lời (Instrumental)</option>
                 </select>
               </div>
+            </div>
+
+            <div class="field">
+              <label for="musicModel">Model nhạc</label>
+              <select id="musicModel">
+                <option value="V6_MINI" selected>v6-mini (Suno V6 Mini, nhanh)</option>
+                <option value="V6">V6 (Suno V6, chất lượng cao)</option>
+                <option value="V6_WILD">V6_WILD (Suno V6, sáng tạo)</option>
+              </select>
+              <small class="muted">Model thật qua API.box khi đã cấu hình API_BOX_API_KEY (server). Nếu chưa cấu hình, hệ thống dùng ACE-Step dự phòng.</small>
             </div>
 
             <div class="field">

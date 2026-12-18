@@ -40,10 +40,18 @@ function mediaUrl(data) {
   return candidates.find(v => typeof v === 'string' && /^https:\/\//i.test(v)) || null;
 }
 function safeProviderError(data, fallback) {
-  const value = data?.detail || data?.message || data?.error || data?.errors?.[0]?.message;
-  if (typeof value !== 'string') return fallback;
-  // Avoid returning arbitrarily large provider payloads or stack traces to the browser.
-  return value.replace(/[\r\n\t]+/g, ' ').slice(0, 500) || fallback;
+  const candidates = [data?.detail, data?.message, data?.error, data?.errors?.[0]?.message, data?.raw];
+  for (const value of candidates) {
+    if (typeof value === 'string') {
+      const cleaned = value.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 500);
+      if (cleaned && cleaned !== 'null' && cleaned !== 'undefined') return cleaned;
+    }
+    if (value && typeof value === 'object' && typeof value.message === 'string') {
+      const cleaned = value.message.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 500);
+      if (cleaned) return cleaned;
+    }
+  }
+  return fallback;
 }
 async function proxyGenerate(req, res, kind, opts = {}) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });

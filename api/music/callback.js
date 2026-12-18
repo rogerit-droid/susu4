@@ -1,17 +1,12 @@
+// Optional callback receiver for API.box (polling is the primary mechanism).
+// Configure API.box to call: https://<your-domain>/api/music/callback
 module.exports = async (req, res) => {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  // API.box sends progress and completion notifications here. The app still
-  // polls record-info using the signed job ID, so callbacks are acknowledged
-  // quickly and do not need to persist provider data in a serverless instance.
-  const payload = req.body || {};
-  const data = payload.data || {};
-  if (!data.task_id || !data.callbackType) {
-    return res.status(400).json({ error: 'Invalid API.box callback payload.' });
-  }
-
-  return res.status(200).json({ status: 'received' });
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // Acknowledge receipt. Status is finalized via polling (/api/jobs/status) which
+  // also settles credits; keeping callback side-effect free avoids double-settlement.
+  return res.status(200).json({ ok: true });
 };

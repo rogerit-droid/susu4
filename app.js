@@ -349,7 +349,8 @@
   }
 
   async function callMusicApi(track) {
-    return submitProviderJob('music', { prompt: track.prompt, title: track.title, lyrics: track.lyrics, tags: track.style, style: track.style, duration: track.duration, vocal: track.vocal, tempo: track.tempo, instrumental: track.vocal === 'instrumental' });
+    const model = (document.getElementById('musicModel') && document.getElementById('musicModel').value) || 'V6_MINI';
+    return submitProviderJob('music', { prompt: track.prompt, title: track.title, lyrics: track.lyrics, tags: track.style, style: track.style, duration: track.duration, vocal: track.vocal, tempo: track.tempo, instrumental: track.vocal === 'instrumental', model });
   }
 
   // ---------- generate video ----------

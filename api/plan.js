@@ -67,43 +67,46 @@ Singer persona: ${singer}
 Target duration: ${safeDuration} seconds
 Language: ${safeLang}`;
 
-    const aiRes = await fetch('https://text.pollinations.ai/openai/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai-fast',
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user }
-        ],
-        temperature: 0.8
-      })
-    });
-
-    const rawText = await aiRes.text();
-    if (!aiRes.ok) {
-      return res.status(502).json({ error: 'AI planner failed', detail: rawText.slice(0, 300) });
-    }
-
     let plan = null;
+    let aiError = null;
     try {
-      const aiData = JSON.parse(rawText);
-      const aiContent = aiData?.choices?.[0]?.message?.content || null;
-      if (aiContent) {
-        try { plan = JSON.parse(aiContent); } catch {
-          const match = String(aiContent).match(/\{[\s\S]*\}/);
-          if (match) { try { plan = JSON.parse(match[0]); } catch {} }
+      const aiRes = await fetch('https://text.pollinations.ai/openai/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'curl/8.5.0' },
+        body: JSON.stringify({
+          model: 'openai-fast',
+          messages: [
+            { role: 'user', content: system + '\n\n' + user }
+          ]
+        }),
+        signal: AbortSignal.timeout(25000)
+      });
+      const rawText = await aiRes.text();
+      let aiData = null;
+      try { aiData = JSON.parse(rawText); } catch { aiData = { raw: rawText }; }
+      if (!aiRes.ok) {
+        aiError = (aiData && (aiData.error?.message || aiData.error || aiData.raw)) || rawText.slice(0, 300);
+      } else {
+        const aiContent = aiData?.choices?.[0]?.message?.content || null;
+        if (aiContent) {
+          try { plan = JSON.parse(aiContent); } catch {
+            const match = String(aiContent).match(/\{[\s\S]*\}/);
+            if (match) { try { plan = JSON.parse(match[0]); } catch {} }
+          }
         }
       }
-    } catch { /* ignore */ }
+    } catch (e) {
+      aiError = e && e.message ? e.message : String(e);
+    }
 
+    const source = plan ? 'ai' : 'fallback';
     if (!plan) {
-      // fallback plan
+      // fallback plan when free AI is unavailable/rate-limited
       plan = buildFallbackPlan({ prompt, style, mood, singer, durationSec: safeDuration, language: safeLang });
     }
 
     plan = normalizePlan(plan, { prompt, style, mood, singer, durationSec: safeDuration, language });
-    return res.status(200).json({ ok: true, plan });
+    const payload = { ok: true, plan, source }; if (aiError) payload.warning = 'AI planner tạm không khả dụng, đã dùng kế hoạch mẫu: ' + String(aiError).slice(0, 180); return res.status(200).json(payload);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Server error', detail: String(err && err.message || err) });

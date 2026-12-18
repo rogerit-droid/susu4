@@ -2,7 +2,9 @@ const { proxyGradioStatus } = require('../_lib/gradio');
 const { status: apiBoxStatus } = require('../_lib/apibox');
 const { proxyStatus } = require('../_lib/provider');
 const { getUser, sign, safeEqual } = require('../_lib/auth');
-const { finish } = require('../_lib/credits');
+
+let finish = null;
+try { ({ finish } = require('../_lib/credits')); } catch { finish = null; }
 
 module.exports = async (req, res) => {
   const user = await getUser(req).catch(() => null);
@@ -31,7 +33,8 @@ module.exports = async (req, res) => {
     return apiBoxStatus(req, res, {
       apiKey: process.env.API_BOX_API_KEY,
       taskId: parsed.taskId,
-      onTerminal: reservationId ? success => finish(user.id, reservationId, success) : null
+      model: parsed.model,
+      onTerminal: (reservationId && finish) ? success => finish(user.id, reservationId, success) : null
     });
   }
 

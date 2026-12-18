@@ -8,7 +8,7 @@ function text(value, fallback = '', maxLength = 1000) {
 }
 function modelFor(payload, premium) {
   const requested = String(payload.model || '').toUpperCase();
-  if (requested === 'V6_WILD' || requested === 'V6') return premium ? requested : 'V6_MINI';
+  if (requested === 'V6_WILD' || requested === 'V6' || requested === 'V6_MINI') return requested;
   return premium ? 'V6' : 'V6_MINI';
 }
 async function requestJson(url, options, label) {
@@ -92,7 +92,7 @@ async function status(req, res, options) {
     const audio = audioFrom(result);
     if (['SUCCESS', 'FIRST_SUCCESS'].includes(state) && audio) {
       if (typeof options.onTerminal === 'function') await options.onTerminal(true);
-      return send(res, 200, { status: 'completed', url: audio.url, audio_url: audio.url, title: audio.title, audio_id: audio.audioId, duration: audio.duration, provider: 'API.box' });
+      return send(res, 200, { status: 'completed', url: audio.url, audio_url: audio.url, title: audio.title, audio_id: audio.audioId, duration: audio.duration, provider: 'API.box', model: options.model || null });
     }
     if (['CREATE_TASK_FAILED', 'GENERATE_AUDIO_FAILED', 'CALLBACK_EXCEPTION', 'SENSITIVE_WORD_ERROR'].includes(state)) {
       if (typeof options.onTerminal === 'function') await options.onTerminal(false);
