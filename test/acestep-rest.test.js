@@ -50,7 +50,7 @@ test('submits to the documented /v1/music/generate endpoint and wraps job ID', a
     });
     assert.equal(res.statusCode, 202);
     assert.equal(res.body.status, 'queued');
-    assert.equal(res.body.job_id, 'signed:{"jobId":"job-123"}');
+    assert.equal(res.body.job_id, 'signed:{"provider":"acestep-rest","jobId":"job-123","model":"acestep-v15-turbo"}');
     assert.equal(call.url, SPACE + '/v1/music/generate');
     assert.equal(call.options.headers.Authorization, 'Bearer server-token');
     assert.equal(JSON.parse(call.options.body).caption, 'test song');

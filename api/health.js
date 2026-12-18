@@ -1,6 +1,17 @@
+function validRoot(value) {
+  try {
+    const url = new URL(value || '');
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+      (url.pathname === '/' || url.pathname === '') && !url.search && !url.hash ? url.origin : null;
+  } catch { return null; }
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const apiboxConfigured = Boolean(process.env.API_BOX_API_KEY);
+  const freeEndpoint = validRoot(process.env.FREE_MUSIC_API_URL);
+  const freeConfigured = Boolean(freeEndpoint);
+
   let spaceUrl = null;
   try {
     const parsed = new URL(process.env.ACESTEP_API_URL || '');
@@ -10,9 +21,9 @@ module.exports = async (req, res) => {
       (parsed.pathname === '/' || parsed.pathname === '') && !parsed.search && !parsed.hash;
     if (valid) spaceUrl = parsed.origin;
   } catch {}
-  const configured = Boolean(spaceUrl && process.env.HF_TOKEN);
+  const gradioConfigured = Boolean(spaceUrl && process.env.HF_TOKEN);
   let spaceReachable = null, gradioApiAvailable = null, endpointCount = 0, diagnostic = null;
-  if (!apiboxConfigured && configured) {
+  if (!apiboxConfigured && gradioConfigured) {
     try {
       const headers = {
         Accept: 'application/json',
@@ -37,26 +48,30 @@ module.exports = async (req, res) => {
       diagnostic = error && error.name === 'AbortError' ? 'Gradio info timeout' : 'Không kết nối được Gradio Space';
     }
   }
+
   res.setHeader('Cache-Control', 'no-store');
-  const musicProvider = apiboxConfigured ? 'apibox' : (configured ? 'gradio' : 'not-configured');
+  const musicProvider = apiboxConfigured ? 'apibox' : (freeConfigured ? 'acestep-rest' : (gradioConfigured ? 'gradio' : 'not-configured'));
   return res.status(200).json({
     ok: true,
     app: 'Suno Like Studio V2',
-    musicConfigured: apiboxConfigured || configured,
+    musicConfigured: apiboxConfigured || freeConfigured || gradioConfigured,
     musicProvider,
-    musicProtocol: apiboxConfigured ? 'apibox' : (configured ? 'gradio' : 'not-configured'),
+    musicProtocol: apiboxConfigured ? 'apibox' : (freeConfigured ? 'acestep-rest' : (gradioConfigured ? 'gradio' : 'not-configured')),
     apiboxConfigured,
+    freeMusicConfigured: freeConfigured,
+    freeMusicProvider: freeConfigured ? 'acestep-rest' : 'not-configured',
+    freeMusic: freeConfigured ? 'self-host-ready' : 'missing-free-music-api-url',
+    freeMonthlyQuota: Math.max(1, Number(process.env.FREE_MONTHLY_QUOTA) || 10),
+    freeMaxDurationSec: Math.max(10, Math.min(180, Number(process.env.FREE_MAX_DURATION_SEC) || 120)),
     spaceReachable,
     gradioApiAvailable,
     gradioEndpointCount: endpointCount,
     diagnostic,
-    music: apiboxConfigured ? 'apibox-ready' : (!configured ? 'missing-space-url-or-hf-token' : (gradioApiAvailable ? 'gradio-api-ready' : 'gradio-space-not-ready')),
+    music: apiboxConfigured ? 'apibox-ready' : (freeConfigured ? 'free-self-host-ready' : (!gradioConfigured ? 'missing-provider-configuration' : (gradioApiAvailable ? 'gradio-api-ready' : 'gradio-space-not-ready'))),
     message: apiboxConfigured
-      ? 'Đã cấu hình API.box (Suno V6/V6_MINI). Tạo nhạc dùng API.box; ACE-Step Gradio là phương án dự phòng.'
-      : (!configured
-        ? 'Kiểm tra ACESTEP_API_URL và HF_TOKEN trong Vercel Production. Để dùng Suno v6-mini thật, hãy đặt API_BOX_API_KEY.'
-        : (gradioApiAvailable
-          ? 'Đã kết nối Gradio API của ACE-Step Space. Cần chạy thử một job để xác minh MP3.'
-          : 'Không đọc được Gradio API info. Kiểm tra Space đang Running, quyền truy cập và HF_TOKEN.'))
+      ? 'Đã cấu hình API.box (Suno V6/V6_MINI) cho gói Premium; model ACE-Step miễn phí dùng endpoint tự host.'
+      : (freeConfigured
+        ? 'Đã cấu hình ACE-Step REST tự host cho tài khoản miễn phí. Cần chạy thử một job để xác minh MP3.'
+        : 'Đặt FREE_MUSIC_API_URL cho model miễn phí và/hoặc API_BOX_API_KEY cho Suno V6.')
   });
 };

@@ -134,7 +134,7 @@
               <div class="field">
                 <label for="musicDuration">Thời lượng nhạc (giây)</label>
                 <input id="musicDuration" type="number" min="10" max="360" step="1" value="120" inputmode="numeric" placeholder="Ví dụ: 120" />
-                <small class="muted">10–360 giây. Thời lượng thực tế tùy provider/model.</small>
+                <small class="muted">10–360 giây; ACE-Step miễn phí tối đa 120 giây. Thời lượng thực tế tùy provider/model.</small>
               </div>
               <div class="field">
                 <label for="musicVocal">Giọng hát</label>
@@ -150,11 +150,12 @@
             <div class="field">
               <label for="musicModel">Model nhạc</label>
               <select id="musicModel">
-                <option value="V6_MINI" selected>v6-mini (Suno V6 Mini, nhanh)</option>
-                <option value="V6">V6 (Suno V6, chất lượng cao)</option>
+                <option value="ACE_STEP" selected>ACE-Step (Miễn phí, tự host)</option>
+                <option value="V6_MINI">v6-mini (Suno V6 Mini, cần Credits)</option>
+                <option value="V6">V6 (Suno V6, gói Premium)</option>
                 <option value="V6_WILD">V6_WILD (Suno V6, sáng tạo)</option>
               </select>
-              <small class="muted">Model thật qua API.box khi đã cấu hình API_BOX_API_KEY (server). Nếu chưa cấu hình, hệ thống dùng ACE-Step dự phòng.</small>
+              <small class="muted">ACE-Step dùng server tự host, có hạn ngạch miễn phí mỗi tháng. Các model Suno dùng API.box và trừ Credits/Premium.</small>
             </div>
 
             <div class="field">

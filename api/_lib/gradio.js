@@ -271,12 +271,15 @@ async function pollGradio(options) {
 
 async function downloadAndStoreAudio(audioUrl, options) {
   const parsed = new URL(audioUrl);
-  const base = validateBaseUrl(options.baseUrl);
-  if (parsed.protocol !== 'https:' || parsed.hostname !== base.hostname) {
-    throw new Error('Từ chối tải audio từ host không thuộc ACE-Step Space.');
+  let base = null;
+  try { base = new URL(options.baseUrl || ''); } catch {}
+  const allowAnyHost = Boolean(options.allowAnyAudioHost);
+  if (parsed.protocol !== 'https:' || (!allowAnyHost && (!base || parsed.hostname !== base.hostname))) {
+    throw new Error('Từ chối tải audio từ host không thuộc provider đã cấu hình.');
   }
+  const sameHost = Boolean(base && parsed.hostname === base.hostname);
   const response = await fetch(parsed, {
-    headers: authHeaders(options.token),
+    headers: (sameHost || options.sendTokenToAnyHost) ? authHeaders(options.token) : {},
     signal: AbortSignal.timeout(30000)
   });
   if (!response.ok) throw new Error('Không tải được audio từ ACE-Step (HTTP ' + response.status + ').');

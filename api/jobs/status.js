@@ -1,4 +1,5 @@
 const { proxyGradioStatus } = require('../_lib/gradio');
+const { proxyRestStatus } = require('../_lib/acestep-rest');
 const { status: apiBoxStatus } = require('../_lib/apibox');
 const { proxyStatus } = require('../_lib/provider');
 const { getUser, sign, safeEqual } = require('../_lib/auth');
@@ -35,6 +36,17 @@ module.exports = async (req, res) => {
       taskId: parsed.taskId,
       model: parsed.model,
       onTerminal: (reservationId && finish) ? success => finish(user.id, reservationId, success) : null
+    });
+  }
+  if (parsed && parsed.provider === 'acestep-rest') {
+    const baseUrl = process.env.FREE_MUSIC_API_URL;
+    if (!baseUrl) return res.status(503).json({ status: 'failed', error: 'Thiếu FREE_MUSIC_API_URL trong môi trường máy chủ Vercel.' });
+    return proxyRestStatus(req, res, {
+      baseUrl,
+      token: process.env.FREE_MUSIC_API_TOKEN || process.env.HF_TOKEN || '',
+      upstreamJobId: job,
+      jobId: encoded,
+      userId: user.id
     });
   }
 

@@ -8,7 +8,8 @@ function text(value, fallback = '', maxLength = 1000) {
 }
 function modelFor(payload, premium) {
   const requested = String(payload.model || '').toUpperCase();
-  if (requested === 'V6_WILD' || requested === 'V6' || requested === 'V6_MINI') return requested;
+  if (requested === 'V6_WILD' || requested === 'V6') return premium ? requested : 'V6_MINI';
+  if (requested === 'V6_MINI') return 'V6_MINI';
   return premium ? 'V6' : 'V6_MINI';
 }
 async function requestJson(url, options, label) {
