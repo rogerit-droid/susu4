@@ -31,7 +31,17 @@ Không có cơ chế hợp pháp để xin credit API.box miễn phí vĩnh vi�
 - `GET {FREE_MUSIC_API_URL}/v1/jobs/{job_id}`
   - Trả: `{ status: 'queued'|'processing'|'failed'|'succeeded', result: { first_audio_path | audio_paths[0] | audio_url }, error? }`.
 
-Audio path phải là HTTPS và có đuôi `.mp3/.wav/.flac` hoặc nằm ở `/v1/audio`. File được tải về và lưu vào Supabase Storage bucket `suno-audio` như luồng cũ.
+Audio path phải là HTTPS và có đuôi `.mp3/.wav/.flac` hoặc nằm ở `/v1/audio`. File tải về được kiểm tra magic bytes và **bắt buộc là MP3** trước khi lưu vào Supabase Storage bucket `suno-audio`. Nếu provider trả WAV, hãy convert sang MP3 ở server tự host.
+
+## Scaffold HF Space thử nghiệm
+
+Thư mục `free-tier/ace-step-space/` chứa sẵn Docker Space bọc ACE-Step thành đúng hợp đồng trên:
+
+- `server.py`: queue concurrency 1, lazy-load model, cache theo hash prompt, convert WAV → MP3 bằng `ffmpeg`, auth Bearer tùy chọn.
+- `Dockerfile`: CUDA 12.6 + ACE-Step từ `ACE-Music/ACE-Step` + FastAPI.
+- `README.md`: frontmatter Docker SDK (`app_port: 7860`) và lỗi `hf` để tạo/upload Space.
+
+Lưu ý: cần GPU (ví dụ `t4-small`); CPU miễn phí và ZeroGPU không phù hợp với FastAPI/Docker bridge này. Hãy pause Space sau khi test để tránh chi phí. Không gõ token vào lịch sử shell: dùng `hf spaces secrets add ... -s FREE_MUSIC_API_TOKEN` sau khi export biến môi trường.
 
 ## Supabase migration
 
